@@ -4,7 +4,8 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
 
 - Ajan, Mac uygulamasını ekrana dokunmadan MCP ile kullanır. Ayarlar > Ajan erişimi açıkken uygulama
   `~/Library/Application Support/Atolyem/agent.sock`'u dinler (klasör 0700, soket 0600, bağlanan sürecin kullanıcısı denetlenir).
-  Kapalıyken soket yoktur; varsayılanı kapalıdır.
+  Kapalıyken soket yoktur; varsayılanı kapalıdır. Aynı anda en çok 8 bağlantı işlenir, fazlası hemen kapatılır; okuma ve
+  yazma 10 sn'de zaman aşımına uğrar ve bloklayan soket çağrısı Swift görev havuzunu değil GCD'yi tutar (`AgentSocketServer`).
 - Köprü aynı ikilidir: `claude mcp add atolyem -- '<çalışma klasörü>/Atolyem.app/Contents/MacOS/Atolyem' --agent-bridge`
   (komut ve Codex'in `~/.codex/config.toml` girdisi Ayarlar'da yazar). Köprü tanışmayı ve araç listesini kendisi yanıtlar, `tools/call`'u sokete iletir; arşive ve
   yazıcıya dokunmaz.
@@ -79,6 +80,8 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
   - `heightRanges` → `Metadata/layer_config_ranges.xml`; Studio nesneyi `3D/3dmodel.model` `<build>` sırasıyla tanır ve aralıkta
     `layer_height` yoksa çöker, eksikse nesnenin katmanı yazılır.
   - G-code, betik (`post_process`), profil kimliği ve yuva (`extruder`) anahtarları reddedilir; anahtar yanlış katmandaysa doğru katman söylenir.
+  - Kaynakta katmana eklenmiş serbest G-code varsa inceleme reddedilir; yalnız yazıcının duraklatması ve renk değişimi kabul edilir,
+    yükseklikleri `prepare_inspect` `layerStops`'ta döner ve dilimlenen dosyada bulunmayabilir (kit PD-07).
   - Yapılamayanlar: nesneyi başka plakaya taşımak, değişken katman profili (Adaptive/Smooth VLH), boyama.
 - Bir projenin plakaları tek dosyadadır: `prepare_run` `plate` ve `plateName` olmadan çağrılır, bütün plakalar tek sürümde
   dilimlenir. Plaka başına ayrı sürüm üretilmez; kural kapısı (`tek-dosya`) bu parametrelerle gelen çağrıyı reddeder.

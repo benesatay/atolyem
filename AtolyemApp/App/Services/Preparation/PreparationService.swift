@@ -15,16 +15,21 @@ struct PreparationService: Sendable {
         ])
     }
     /// Elle seçilmiş dosya yoksa İndirilenler'de bağlantıdaki modelin 3MF'i aranır. Bağlantı boşsa seçilen dosya
-    /// bağlantısız (yerel) kaynaktır; bağlantı verilmişse dosyadaki model numarası onunla eşleşmelidir.
+    /// bağlantısız (yerel) kaynaktır; bağlantı verilmişse dosya aynı model numarasını taşımalıdır, numarasız dosya kabul edilmez.
     func source(link: String, profileID: String, local: URL?) async throws -> PreparedSource {
-        let file: URL, modelID: String?
+        let file: URL, modelID: String?, otherDownloads: [String]
         if let local, link.isEmpty {
-            file = local; modelID = nil
+            file = local; modelID = nil; otherDownloads = []
         } else {
             _ = try Preparation.validateLink(link, profileID: profileID)
             guard let id = ExternalLinks.makerWorldModelID(link) else { throw ArchiveError("Bağlantıda model numarası yok.") }
-            guard let found = local ?? finder.find(modelID: id) else { throw PreparationFailure.notDownloaded }
-            file = found; modelID = id
+            if let local {
+                file = local; otherDownloads = []
+            } else {
+                guard let found = finder.find(modelID: id) else { throw PreparationFailure.notDownloaded }
+                file = found.file; otherDownloads = found.others
+            }
+            modelID = id
         }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("atolyem-preparation-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -36,12 +41,19 @@ struct PreparationService: Sendable {
             let sha = try ThreeMF.validate(target.path)
             let slots = try Preparation.slots(source: target.path)
             let info = try ThreeMF.printInfo(target.path)
-            if let modelID, !info.makerWorldModelIDs.isEmpty, !info.makerWorldModelIDs.contains(modelID) {
-                throw ArchiveError("Dosyadaki model numarası bağlantıyla eşleşmiyor.")
+            if let modelID, !info.makerWorldModelIDs.contains(modelID) {
+                throw ArchiveError(info.makerWorldModelIDs.isEmpty
+                    ? "Dosyada MakerWorld model numarası yok; bağlantıyla eşleştirilemez. Dosyayı yerel kaynak olarak kullanmak için bağlantıyı boş bırakın."
+                    : "Dosyadaki model numarası bağlantıyla eşleşmiyor.")
+            }
+            let layerCodes = try ThreeMF.layerCodes(target.path)
+            if layerCodes.contains(where: { !$0.isAllowed }) {
+                throw ArchiveError("Dosyada katmana eklenmiş serbest G-code var; Atölyem bu dosyayı hazırlamaz. Kodu Bambu Studio'da kaldırın ya da dosyayı orada dilimleyip içe aktarın.")
             }
             return PreparedSource(directory: directory, source: target, fileName: file.lastPathComponent, slots: slots, plates: try ThreeMF.sourcePlates(target.path),
                                   objects: try ThreeMF.sourceObjects(target.path), sha256: sha,
-                                  info: info, settings: try SliceSettings.embedded(in: target.path))
+                                  info: info, settings: try SliceSettings.embedded(in: target.path), otherDownloads: otherDownloads,
+                                  layerStops: layerCodes.map(\.height))
         } catch {
             try? FileManager.default.removeItem(at: directory)
             throw error

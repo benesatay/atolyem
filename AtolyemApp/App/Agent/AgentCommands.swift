@@ -148,7 +148,8 @@ import AtolyemKit
             })
         }
         return AgentResult.Inspection(file: source.fileName, title: source.info.title, plates: source.plates.map { AgentResult.SourcePlate(number: $0.number, name: $0.name) },
-                                      slots: slots, settings: AgentResult.Settings(preparation.settings), objects: source.objects.map(AgentResult.SourceObject.init))
+                                      slots: slots, settings: AgentResult.Settings(preparation.settings), objects: source.objects.map(AgentResult.SourceObject.init),
+                                      otherDownloads: source.otherDownloads, layerStops: source.layerStops)
     }
 
     private func prepare(_ arguments: [String: Any]) async throws -> AgentResult.Prepared {

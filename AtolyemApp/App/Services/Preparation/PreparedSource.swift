@@ -15,4 +15,8 @@ struct PreparedSource: Sendable {
     let info: PrintInfo
     /// Kaynağın gömülü işlem ayarları; formun başlangıç değeri.
     let settings: SliceSettings
+    /// Dosya İndirilenler'den bulunduysa aynı modeli taşıyan, seçilmeyen daha eski dosyaların adları.
+    var otherDownloads: [String] = []
+    /// Kaynakta katmana eklenmiş duraklatma ve renk değişimlerinin yükseklikleri (mm); dilimlenen dosyada görünmeyebilir.
+    var layerStops: [Double] = []
 }

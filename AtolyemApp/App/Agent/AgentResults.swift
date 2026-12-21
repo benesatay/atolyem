@@ -138,6 +138,10 @@ enum AgentResult {
         let slots: [Slot]
         let settings: Settings
         let objects: [SourceObject]
+        /// İndirilenler'de aynı modeli taşıyan, seçilmeyen daha eski dosyalar; boş değilse seçim kullanıcıya söylenir.
+        let otherDownloads: [String]
+        /// Kaynakta katmana eklenmiş duraklatma ve renk değişimlerinin yükseklikleri (mm); dilimlenen dosyada bulunmayabileceği kullanıcıya söylenir.
+        let layerStops: [Double]
     }
 
     struct SourceObject: Encodable {

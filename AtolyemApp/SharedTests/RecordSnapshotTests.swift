@@ -23,7 +23,7 @@ final class RecordSnapshotTests: XCTestCase {
         filament.remainingGrams = 800
 
         XCTAssertEqual(try keys(project), ["id", "name", "status"])
-        XCTAssertEqual(try keys(version), ["id", "project", "variant", "number", "source", "note", "created", "final", "design", "recipe"])
+        XCTAssertEqual(try keys(version), ["id", "project", "variant", "number", "source", "note", "created", "final", "keep", "design", "recipe"])
         XCTAssertEqual(try keys(job), ["id", "version_id", "project", "variant", "number", "state", "started", "ended", "verdict", "note",
                                        "link_evidence", "filaments", "filamentCheckPending", "spool", "events", "build_id", "build_plate", "plate_parts"])
         XCTAssertEqual(try keys(build), ["id", "project", "design", "created", "plates", "planned", "verdict"])
@@ -50,6 +50,7 @@ final class RecordSnapshotTests: XCTestCase {
         let version = try JSONDecoder().decode(ArchiveVersion.self, from: data)
         XCTAssertEqual([version.source, version.note], ["", ""])
         XCTAssertTrue(version.isFinal)
+        XCTAssertFalse(version.keep)
     }
 
     private func keys(_ record: some StoredRecord) throws -> Set<String> {

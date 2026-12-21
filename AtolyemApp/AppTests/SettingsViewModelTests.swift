@@ -61,4 +61,14 @@ final class SettingsViewModelTests: XCTestCase {
         await makeSettings(test).requestNotifications()
         XCTAssertEqual(test.model.feedback.error, "Bildirim izni istenemedi. Sistem Ayarları > Bildirimler > Atölyem'den aç.")
     }
+
+    /// Kit PB-12: yalnız son basılanı saklama varsayılan kapalıdır ve seçim hatırlanır.
+    func testKeepingOnlyTheLatestPrintIsOffByDefaultAndRemembered() {
+        let test = TestApp(); defer { test.tearDown() }
+        let settings = makeSettings(test)
+        XCTAssertFalse(settings.keepsOnlyLatestPrint)
+        settings.setKeepsOnlyLatestPrint(true)
+        XCTAssertTrue(settings.keepsOnlyLatestPrint)
+        XCTAssertTrue(test.defaults.bool(forKey: ArchiveRetention.defaultsKey))
+    }
 }

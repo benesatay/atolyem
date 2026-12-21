@@ -57,7 +57,7 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
   (kit PB-10, `CleanupRules`). Hepsi ya da hiçbiri: gönderilmiş ya da basılmış bir kayıt bütün çağrıyı durdurur; onları yalnız
   kullanıcı Sürümler ekranından siler. Dosyalar arşivin `.atolyem/trash/`'ine taşınır, kayıtlar temizlik kaydıyla
   (`cleanups`) aynı yazımda silinir (`AgentCleanups`); kayıt yazımı düşerse dosyalar geri konur. Temizlik 30 gün
-  "Ajanın son temizliği" listesinden geri alınır.
+  "Son temizlikler" listesinden geri alınır.
   Temizlenen sürümün Yazdır sayfası açıksa kapanır (PD-06).
 - `newProjectTitle` ile açılan proje ilk sürümüyle birlikte yazılır; dilim, ekleme ya da kayıt yazımı düşerse klasör geri alınır.
   Ad var olan bir projeyle aynı kimliğe çıkıyorsa çağrı reddedilir, sürüm `project` ile o projeye eklenir (kit PB-09). Boş kalan

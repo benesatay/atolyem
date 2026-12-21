@@ -122,7 +122,7 @@ import AtolyemKit
     private func cleanup(_ arguments: [String: Any]) async throws -> AgentResult.Cleanup {
         let cleanup = try await app.cleanups.clean(versionIDs: arguments["versions"] as? [String] ?? [], projectIDs: arguments["projects"] as? [String] ?? [])
         return AgentResult.Cleanup(id: cleanup.id, versions: cleanup.versions.map(\.id), projects: cleanup.projects.map(\.id),
-                                   message: "Silindi; Sürümler ekranındaki \"Ajanın son temizliği\" listesinden 30 gün geri alınabilir.")
+                                   message: "Silindi; Sürümler ekranındaki \"Son temizlikler\" listesinden 30 gün geri alınabilir.")
     }
 
     // MARK: - Hazırlık

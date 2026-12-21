@@ -1,16 +1,17 @@
 import Foundation
 import AtolyemKit
 
-/// Ajanın temizliğinin iki uygulamada aynı okunan metinleri (kit PB-10).
+/// Ajanın ve saklama kuralının temizliklerinin okunan metinleri (kit PB-10, PB-12).
 enum CleanupText {
-    static let sectionTitle = "Ajanın son temizliği"
+    static let sectionTitle = "Son temizlikler"
 
-    /// Ne zaman ve kaç kayıt silindiği.
+    /// Kimin, ne zaman ve kaç kayıt sildiği.
     static func title(_ cleanup: Cleanup) -> String {
         var counts: [String] = []
         if !cleanup.versions.isEmpty { counts.append("\(cleanup.versions.count) sürüm") }
         if !cleanup.projects.isEmpty { counts.append("\(cleanup.projects.count) proje") }
-        return ArchiveDate.dateTime(cleanup.created) + " · " + counts.joined(separator: ", ")
+        let source = cleanup.isRetention ? "Eski sürümler" : "Ajan"
+        return source + " · " + ArchiveDate.dateTime(cleanup.created) + " · " + counts.joined(separator: ", ")
     }
 
     /// Silinen kayıtların adları; sürümün projesi temizlikte ya da listede aranır.

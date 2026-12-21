@@ -109,4 +109,17 @@ final class VersionRowViewModelTests: XCTestCase {
         await row(version).openInStudio()
         XCTAssertEqual(test.model.feedback.error, "Bambu Studio /Applications altında bulunamadı.")
     }
+
+    /// Kit PB-12: saklanan sürüm kayda işaretlenir; kayıt yazılamazsa hata gösterilir.
+    func testKeepMarkIsSavedAndItsFailureIsShown() async throws {
+        let version = Fixture.version(id: "v1", final: 0)
+        test.store.put([version])
+        await row(version).setKept(true)
+        XCTAssertEqual(test.model.versions.first?.keep, true)
+        XCTAssertTrue(row(try XCTUnwrap(test.model.versions.first)).isKept)
+
+        test.store.error = ArchiveError("disk dolu")
+        await row(version).setKept(false)
+        XCTAssertEqual(test.model.feedback.error?.hasPrefix("Sürümün saklama işareti kaydedilemedi: "), true)
+    }
 }

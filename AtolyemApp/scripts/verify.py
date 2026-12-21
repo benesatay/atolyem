@@ -8,7 +8,14 @@ On success the app and kit working tree hashes go to <git dir>/tests-green; ship
 """
 from pathlib import Path
 import os,subprocess,sys
-ROOT=Path(__file__).resolve().parents[1];REPO=ROOT.parent;KIT=(ROOT/'../../atolyem-kit').resolve()
+ROOT=Path(__file__).resolve().parents[1];REPO=ROOT.parent
+
+def main_checkout():
+    """The first worktree is the main clone; agent worktrees under .claude/worktrees/ resolve to it too."""
+    out=subprocess.run(['git','worktree','list','--porcelain'],cwd=REPO,capture_output=True,text=True).stdout
+    return Path(out.splitlines()[0].split(' ',1)[1]) if out else REPO
+
+KIT=main_checkout().parent/'atolyem-kit'
 XCODE_RUN=Path.home()/'.claude/scripts/xcode_run.py'
 # Without the ~/.claude base (a fresh clone) xcodebuild runs directly; the base adds the test summary and environment guard.
 RUN=[sys.executable,str(XCODE_RUN),'--label','Mac'] if XCODE_RUN.is_file() else ['xcodebuild','-quiet','-destination','platform=macOS']
@@ -21,7 +28,8 @@ def xcode_target():
     if not HAS_KIT:return ['-project',str(ROOT/'Atolyem.xcodeproj')]
     WORKSPACE.mkdir(exist_ok=True)
     (WORKSPACE/'contents.xcworkspacedata').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<Workspace version = "1.0">\n'
-        '   <FileRef location = "group:Atolyem.xcodeproj"></FileRef>\n   <FileRef location = "group:../../atolyem-kit"></FileRef>\n</Workspace>\n')
+        '   <FileRef location = "group:Atolyem.xcodeproj"></FileRef>\n'
+        f'   <FileRef location = "absolute:{KIT}"></FileRef>\n</Workspace>\n')
     return ['-workspace',str(WORKSPACE)]
 
 SUITES={'Mac':(RUN+[*xcode_target(),'-scheme','Atolyem','test'],None)}

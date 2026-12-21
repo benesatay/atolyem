@@ -11,10 +11,11 @@ stamp and leaves the installed app alone. Whether the fixed scenario was verifie
 """
 from pathlib import Path
 import json,os,re,subprocess,sys,time
-ROOT=Path(__file__).resolve().parents[1];REPO=ROOT.parent;KIT=(ROOT/'../../atolyem-kit').resolve()
+ROOT=Path(__file__).resolve().parents[1];REPO=ROOT.parent
 PR_SHIP=Path.home()/'.claude/scripts/pr_ship.py'
 RESOLVED=ROOT/'Atolyem.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
 sys.dont_write_bytecode=True;sys.path.insert(0,str(Path(__file__).parent))
+from verify import KIT,main_checkout
 
 def run(a,cwd=REPO,check=True):
     r=subprocess.run(a,cwd=cwd,capture_output=True,text=True)
@@ -23,7 +24,6 @@ def run(a,cwd=REPO,check=True):
 
 def has_kit():return (KIT/'.git').exists()
 
-def main_checkout():return Path(run(['git','worktree','list','--porcelain']).splitlines()[0].split(' ',1)[1])
 def branch(cwd):return run(['git','branch','--show-current'],cwd)
 
 def next_number():
@@ -103,7 +103,7 @@ def finish(main, retested=False):
     from release import install, clean
     pending=marker(main)
     if not pending.exists():sys.exit('Bekleyen kurulum yok.')
-    for repo in (main,main.parent/'atolyem-kit'):
+    for repo in (main,KIT):
         clean(repo,'main')
         run(['git','pull','--ff-only','origin','main'],repo)
     if REPO != main:
@@ -129,8 +129,6 @@ def merge():
     b,rs=repos();docs=md_only(rs)
     if KIT in rs:require_kit_pin()
     main=main_checkout()
-    kit_main=main.parent/'atolyem-kit'
-    if KIT.resolve()!=kit_main.resolve():sys.exit('Test ve kurulum için aynı kit kullanılmalı.')
     clean(REPO,b)
     clean(main,b if main==REPO else 'main')
     clean(KIT,b if KIT in rs else 'main')

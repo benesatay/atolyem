@@ -1,0 +1,6 @@
+// Varsayılan ad-hoc imzadır, hesap gerekmez; kendi takımın git'e girmeyen Signing.local.xcconfig'e yazılır (docs/build-ve-teslim.md).
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"

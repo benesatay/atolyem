@@ -1,0 +1,39 @@
+# Local builds, archives, and private input
+/result.json
+.build/
+work/
+Atolyem.app/
+*.app/
+*.dSYM/
+.DS_Store
+__pycache__/
+*.py[cod]
+.atolyem/
+*.sqlite*
+*.db
+*.3mf
+*.stl
+*.step
+.env
+.env.*
+private/
+makerworld_dataset.json
+# Test 3MF'leri
+!AtolyemApp/TestFixtures/*
+*.sqlite-shm
+*.sqlite-wal
+
+# Xcode local workspace state
+.swiftpm/
+
+# Xcode per-user state
+xcuserdata/
+
+# Kit yanında klonluysa verify.py'nin ürettiği yerel kit çalışma alanı
+AtolyemApp/Atolyem.xcworkspace/
+
+# Kitin hangi etiketten derleneceğini sabitler; genel *.resolved yok sayımını aşar
+!AtolyemApp/Atolyem.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+# Kişisel imza ayarı (takım kimliği)
+AtolyemApp/Config/Signing.local.xcconfig

@@ -1,0 +1,15 @@
+{
+  "originHash" : "78b05161f61d8fae7b5dfcd89185c39e420799d3f899d84dc45f816db7bfc3fc",
+  "pins" : [
+    {
+      "identity" : "atolyem-kit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/benesatay/atolyem-kit",
+      "state" : {
+        "revision" : "193f25d2b3b51b76a6e40e97b5dc8d453baddc59",
+        "version" : "0.1.0"
+      }
+    }
+  ],
+  "version" : 3
+}

@@ -1,0 +1,20 @@
+{
+  "_": "Repo kural kapısı (base: ~/.claude/scripts/rule_gate.py). CLAUDE.md 'İşe başlamadan önce oku' tablosundaki her docs/ satırının tetikleyicisi burada da yazılıdır; tetiklenen belge o bağlamda Read ile açılmadan araç çağrısı reddedilir. read yolları repo köküne göredir.",
+  "rules": [
+    {"id": "build-ve-teslim", "tool": "Bash",
+     "command": "(^|[;&|(\\s])(\\S*ship\\.py|\\S*release\\.py|\\S*bundle_resources\\.py|\\S*package_icon\\.py|git\\s+(push|worktree\\s+add)|gh\\s+pr\\b)",
+     "read": ["docs/build-ve-teslim.md"]},
+    {"id": "katmanlar", "path": ["AtolyemApp/**/Screens/**", "AtolyemApp/**/Navigation/**", "AtolyemApp/**/*ViewModel*.swift", "AtolyemApp/**/*Coordinator*.swift", "AtolyemApp/Shared/Records/**", "AtolyemApp/AppTests/**", "AtolyemApp/SharedTests/**"],
+     "read": ["docs/katmanlar.md"]},
+    {"id": "kayitlar", "path": ["AtolyemApp/Shared/Records/**", "AtolyemApp/App/Services/LocalRecords/**"],
+     "read": ["docs/kayitlar.md"]},
+    {"id": "ajan", "path": ["AtolyemApp/App/Agent/**"], "read": ["docs/ajan-erisimi.md"]},
+    {"id": "ajan-arac", "tool": "mcp__atolyem__(prepare_run|import_version|request_print)", "read": ["docs/ajan-erisimi.md"]},
+    {"id": "baski-oncesi-inceleme", "tool": "mcp__atolyem__(prepare_run|import_version)", "skill": ["model-uyarlama"]},
+    {"id": "tek-dosya", "tool": "mcp__atolyem__prepare_run", "input_has": ["plate", "plateName"],
+     "deny": "Bir projenin plakaları tek dosyada hazırlanır: `plate` ve `plateName` verilmeden `prepare_run` çağır (hepsi tek sürümde dilimlenir). Plaka başına ayrı dosya yapılmaz."},
+    {"id": "guvenlik-sinirlari", "path": ["AtolyemApp/**/*.swift"], "content": "URLSession|URLRequest|MakerWorld|ExternalLinks", "read": ["docs/guvenlik-sinirlari.md"]},
+    {"id": "is-kurali", "path": ["AtolyemApp/**/Filaments/**", "AtolyemApp/**/*Filament*.swift", "AtolyemApp/**/Catalog*/**", "AtolyemApp/**/*Catalog*.swift", "AtolyemApp/**/*PrintJob*.swift", "AtolyemApp/**/*PrintBuild*.swift"],
+     "read": ["docs/memory-bank/README.md"]}
+  ]
+}

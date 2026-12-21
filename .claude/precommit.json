@@ -1,0 +1,13 @@
+{
+  "arch_check": [
+    "AtolyemApp/App",
+    "AtolyemApp/Shared",
+    "--allow",
+    "DesignSystem.swift",
+    "--allow",
+    "AppImage.swift"
+  ],
+  "related_repos": [
+    "../atolyem-kit"
+  ]
+}

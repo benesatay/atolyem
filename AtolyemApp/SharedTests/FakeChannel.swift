@@ -15,10 +15,14 @@ final class FakeChannel: PrinterChannel, @unchecked Sendable {
     var uploadProgress: [UInt64] = []
     var sendError: Error?
     var downloadSource: String?
+    /// Kamera her açıldığında çağrılır; verilmezse hiç kare gelmeyen ve bitmeyen akış döner.
+    var onCamera: (@Sendable () throws -> AsyncThrowingStream<Data, Error>)?
+    private var cameraCount = 0
 
     var uploads: [(path: String, name: String)] { lock.withLock { uploadLog } }
     var downloads: [[String]] { lock.withLock { downloadLog } }
     var commands: [PrinterCommand] { lock.withLock { commandLog } }
+    var cameraOpens: Int { lock.withLock { cameraCount } }
 
     func upload(_ file: URL, as name: String, progress: (@Sendable (UInt64) -> Void)?) async throws {
         if let uploadError { throw uploadError }
@@ -39,5 +43,11 @@ final class FakeChannel: PrinterChannel, @unchecked Sendable {
     func send(_ command: PrinterCommand) async throws {
         if let sendError { throw sendError }
         lock.withLock { commandLog.append(command) }
+    }
+
+    func cameraFrames() throws -> AsyncThrowingStream<Data, Error> {
+        lock.withLock { cameraCount += 1 }
+        if let onCamera { return try onCamera() }
+        return AsyncThrowingStream { _ in }
     }
 }

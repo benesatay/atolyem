@@ -37,3 +37,6 @@ AtolyemApp/Atolyem.xcworkspace/
 
 # Kişisel imza ayarı (takım kimliği)
 AtolyemApp/Config/Signing.local.xcconfig
+
+# Ajan çalışma kopyaları
+.claude/worktrees/

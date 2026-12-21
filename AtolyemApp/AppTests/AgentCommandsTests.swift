@@ -316,7 +316,7 @@ import XCTest
 
         let inspect = await commands.call(AgentTools.prepareInspect, ["file": file])
         let inspection = try object(inspect)
-        XCTAssertEqual(Set(inspection.keys), ["file", "title", "plates", "slots", "settings", "objects"])
+        XCTAssertEqual(Set(inspection.keys), ["file", "title", "plates", "slots", "settings", "objects", "otherDownloads", "layerStops"])
         let plates = try XCTUnwrap(inspection["plates"] as? [[String: Any]])
         XCTAssertEqual(plates.map { $0["name"] as? String }, ["test", "Smart_govde_01", "Smart_govde_02"])
         XCTAssertEqual(Set(plates[0].keys), ["number", "name"])

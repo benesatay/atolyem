@@ -5,17 +5,21 @@ import XCTest
 @MainActor
 final class ConnectionViewModelTests: XCTestCase {
     private var test: TestApp!
+    /// Anahtar Zinciri yerine sertifika özetleri; hesap `pin:<ip>:<seri>`.
+    private var pins: [String: String] = [:]
 
     override func setUp() async throws {
         test = TestApp()
+        pins = [:]
     }
 
     override func tearDown() async throws {
         test.tearDown()
     }
 
-    private func makeViewModel() -> ConnectionViewModel {
-        ConnectionViewModel(app: test.model, defaults: test.defaults)
+    private func makeViewModel(storedCode: @escaping (String) -> String? = { _ in nil }) -> ConnectionViewModel {
+        ConnectionViewModel(app: test.model, defaults: test.defaults, storedCode: storedCode,
+                            readPin: { [unowned self] in pins[$0] }, writePin: { [unowned self] in pins[$1] = $0 })
     }
 
     func testPrinterFieldsPersistInInjectedDefaults() {
@@ -39,9 +43,11 @@ final class ConnectionViewModelTests: XCTestCase {
         connection.connect()
         XCTAssertEqual(test.model.feedback.error, "Önce sertifikayı okuyup cihazla eşleyin.")
         XCTAssertNil(test.model.channel)
-        test.defaults.set(String(repeating: "0", count: 64), forKey: "pin:192.0.2.10:TESTSERIAL01")
+        pins["pin:192.0.2.10:TESTSERIAL01"] = String(repeating: "0", count: 64)
+        connection.serial = "TESTSERIAL01"
         XCTAssertTrue(connection.isPaired)
         XCTAssertTrue(connection.canConnect)
+        XCTAssertNil(test.defaults.object(forKey: "pin:192.0.2.10:TESTSERIAL01"), "özet UserDefaults'a yazılmaz")
     }
 
     func testPinIsNotAcceptedWithoutInspection() {
@@ -70,13 +76,14 @@ final class ConnectionViewModelTests: XCTestCase {
     /// Anahtar Zinciri'ne gidilmez.
     func testSavedPrinterIsConnectedAtLaunchOnlyWhenPairedWithStoredCode() {
         var code: String?
-        let connection = ConnectionViewModel(app: test.model, defaults: test.defaults, storedCode: { _ in code })
+        let connection = makeViewModel(storedCode: { _ in code })
         connection.ip = "192.0.2.10"
         connection.serial = "TESTSERIAL01"
         connection.connectSaved()
         XCTAssertNil(test.model.feedback.error)
 
-        test.defaults.set(String(repeating: "0", count: 64), forKey: "pin:192.0.2.10:TESTSERIAL01")
+        pins["pin:192.0.2.10:TESTSERIAL01"] = String(repeating: "0", count: 64)
+        connection.serial = "TESTSERIAL01"
         connection.connectSaved()
         XCTAssertNil(test.model.feedback.error)
 

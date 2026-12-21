@@ -251,8 +251,56 @@ import AtolyemKit
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: old.path)
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: new.path)
         let finder = DownloadedModelFinder(directory: directory)
-        XCTAssertEqual(finder.find(modelID: "746690")?.lastPathComponent, "new.3mf")
+        let found = try XCTUnwrap(finder.find(modelID: "746690"))
+        XCTAssertEqual(found.file.lastPathComponent, "new.3mf")
+        XCTAssertEqual(found.others, ["old.3mf"], "seçilmeyen aday sonuçta görünür")
         XCTAssertNil(finder.find(modelID: "1234"))
+    }
+    func testLinkedModelRejectsFileWithoutModelNumber() async throws {
+        let test = TestApp(); defer { test.tearDown() }
+        let service = PreparationService(finder: DownloadedModelFinder(directory: try downloads(withModel: false)), resolver: FilamentProfileResolver(directories: []))
+        let model = PreparationViewModel(app: test.model, control: PrintControlModel(app: test.model), serviceFactory: { service })
+        model.link = "https://makerworld.com/en/models/746690#profileId-679824"
+        model.localFile = URL(fileURLWithPath: Fixture.file("preparation.3mf"))
+        await model.inspect()
+        XCTAssertNil(model.source, "numarasız dosya bağlantıdaki modelin dosyası sayılmaz")
+        XCTAssertEqual(model.failure, "Dosyada MakerWorld model numarası yok; bağlantıyla eşleştirilemez. Dosyayı yerel kaynak olarak kullanmak için bağlantıyı boş bırakın.")
+    }
+    private func sourceWithLayerCode(type: Int, gcode: String) throws -> URL {
+        let directory = try downloads(withModel: false)
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("Metadata"), withIntermediateDirectories: true)
+        try "<custom_gcodes_per_layer><plate><plate_info id=\"1\"/><layer top_z=\"5.08\" type=\"\(type)\" extruder=\"1\" gcode=\"\(gcode)\"/></plate></custom_gcodes_per_layer>"
+            .write(to: directory.appendingPathComponent("Metadata/custom_gcode_per_layer.xml"), atomically: true, encoding: .utf8)
+        let file = directory.appendingPathComponent("layer.3mf")
+        try FileManager.default.copyItem(atPath: Fixture.file("preparation.3mf"), toPath: file.path)
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.arguments = ["-q", file.path, "Metadata/custom_gcode_per_layer.xml"]
+        zip.currentDirectoryURL = directory
+        try zip.run(); zip.waitUntilExit()
+        XCTAssertEqual(zip.terminationStatus, 0)
+        return file
+    }
+    private func inspect(_ file: URL, test: TestApp) async throws -> PreparationViewModel {
+        let service = PreparationService(finder: DownloadedModelFinder(directory: try downloads(withModel: false)), resolver: FilamentProfileResolver(directories: []))
+        let model = PreparationViewModel(app: test.model, control: PrintControlModel(app: test.model), serviceFactory: { service })
+        model.localFile = file
+        await model.inspect()
+        return model
+    }
+    func testSourceWithFreeLayerGcodeIsRejected() async throws {
+        let test = TestApp(); defer { test.tearDown() }
+        let model = try await inspect(try sourceWithLayerCode(type: 4, gcode: "M104 S300"), test: test)
+        XCTAssertNil(model.source, "serbest katman kodu dilimlenen baskıya ulaşmaz")
+        XCTAssertEqual(model.failure, "Dosyada katmana eklenmiş serbest G-code var; Atölyem bu dosyayı hazırlamaz. Kodu Bambu Studio'da kaldırın ya da dosyayı orada dilimleyip içe aktarın.")
+    }
+    func testPrinterPauseInSourceIsKeptAsAWarning() async throws {
+        let test = TestApp(); defer { test.tearDown() }
+        try await test.startArchive()
+        let model = try await inspect(try sourceWithLayerCode(type: 1, gcode: "M400 U1"), test: test)
+        XCTAssertNil(model.failure)
+        XCTAssertEqual(model.source?.layerStops, [5.08], "kullanıcıya dilimlenen dosyada bulunmayabileceği söylenir")
+        if let directory = model.source?.directory { try? FileManager.default.removeItem(at: directory) }
     }
     func testInventoryReadFailureDoesNotLeaveAnUnretryableInspectedSource() async throws {
         let test = TestApp(); defer { test.tearDown() }

@@ -33,7 +33,7 @@ struct PreparationView: View {
                 .disabled(viewModel.working || viewModel.source != nil)
             }
             if let source = viewModel.source, viewModel.prepared == nil {
-                GroupBox("Model") { ModelDescriptionBox(info: source.info, fileName: source.fileName).frame(maxWidth: .infinity, alignment: .leading) }
+                GroupBox("Model") { ModelDescriptionBox(info: source.info, fileName: source.fileName, otherDownloads: source.otherDownloads, layerStops: source.layerStops).frame(maxWidth: .infinity, alignment: .leading) }
             }
             if let source = viewModel.source, viewModel.prepared == nil {
                 GroupBox("2 · Filament yuvaları") {

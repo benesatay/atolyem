@@ -1,27 +1,36 @@
 import Foundation
 import AtolyemKit
 
-/// Yazıcı bilgileri, sertifika eşlemesi ve bağlantı. IP ve seri `defaults`'ta, eşlenen sertifika özeti
-/// `pin:<ip>:<seri>` anahtarında, erişim kodu yalnız Anahtar Zinciri'nde tutulur.
+/// Yazıcı bilgileri, sertifika eşlemesi ve bağlantı. IP ve seri `defaults`'ta; erişim kodu ve eşlenen sertifika özeti
+/// (`pin:<ip>:<seri>`) yalnız Anahtar Zinciri'nde tutulur. Özet UserDefaults'ta olsaydı aynı kullanıcıyla çalışan herhangi bir
+/// süreç onu değiştirip bağlantıyı ve erişim kodunu başka bir cihaza yöneltebilirdi.
 @MainActor final class ConnectionViewModel: ScreenModel {
     @Published var ip: String { didSet { defaults.set(ip, forKey: "printerIP"); readStoredCode() } }
     @Published var serial: String { didSet { defaults.set(serial, forKey: "printerSerial"); readStoredCode() } }
     @Published var code = ""
     /// Bu IP ve seri için Anahtar Zinciri'nde kod var mı; alan ve silme düğmesi buna göre çizilir.
     @Published private(set) var hasStoredCode = false
+    /// Bu IP ve seri için eşlenmiş sertifika özeti; eşlenmemişse boş.
+    @Published private(set) var storedPin = ""
     @Published private(set) var inspectedPin = ""
     @Published private(set) var showPairing = false
     private var inspectedIP = ""
     private let defaults: UserDefaults
     private let storedCode: (String) -> String?
     private let deleteCode: (String) -> Void
+    private let readPin: (String) -> String?
+    private let writePin: (String, String) throws -> Void
 
     init(app: AppModel, coordinator: (any Coordinator<AppRoute>)? = nil, defaults: UserDefaults = .standard,
          storedCode: @escaping (String) -> String? = { Secrets.get(account: $0) },
-         deleteCode: @escaping (String) -> Void = { Secrets.delete(account: $0) }) {
+         deleteCode: @escaping (String) -> Void = { Secrets.delete(account: $0) },
+         readPin: @escaping (String) -> String? = { Secrets.get(account: $0, service: Secrets.pinService) },
+         writePin: @escaping (String, String) throws -> Void = { try Secrets.set($0, account: $1, service: Secrets.pinService) }) {
         self.defaults = defaults
         self.storedCode = storedCode
         self.deleteCode = deleteCode
+        self.readPin = readPin
+        self.writePin = writePin
         ip = defaults.string(forKey: "printerIP") ?? ""
         serial = defaults.string(forKey: "printerSerial") ?? ""
         super.init(app: app, coordinator: coordinator)
@@ -30,9 +39,8 @@ import AtolyemKit
 
     // MARK: - Türetilmiş durum
 
-    private var pinKey: String { "pin:" + ip + ":" + serial }
+    private var pinAccount: String { "pin:" + ip + ":" + serial }
     private var credentialAccount: String { ip + ":" + serial }
-    var storedPin: String { defaults.string(forKey: pinKey) ?? "" }
     var isPaired: Bool { !storedPin.isEmpty }
     var connection: String { app.connection }
     var monitorError: String? { app.monitor.error.isEmpty ? nil : app.monitor.error }
@@ -69,7 +77,12 @@ import AtolyemKit
 
     func acceptPin() {
         guard inspectedIP == ip, !inspectedPin.isEmpty, !serial.isEmpty else { return }
-        defaults.set(inspectedPin, forKey: pinKey)
+        do {
+            try writePin(inspectedPin, pinAccount)
+        } catch {
+            return show(error: error.localizedDescription)
+        }
+        readStoredCode()
         inspectedPin = ""
         showPairing = false
         showToast("Yazıcı eşlendi")
@@ -120,7 +133,9 @@ import AtolyemKit
         }
     }
 
+    /// Kod ve sertifika özeti IP ya da seri değişince Anahtar Zinciri'nden yeniden okunur.
     private func readStoredCode() {
         hasStoredCode = storedCode(credentialAccount) != nil
+        storedPin = readPin(pinAccount) ?? ""
     }
 }

@@ -164,6 +164,29 @@ import XCTest
         XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     }
 
+    func testConnectionsBeyondTheLimitAreClosedUntilASlotFrees() async throws {
+        let path = socketPath()
+        let server = AgentSocketServer(path: path) { _ in Data("ok".utf8) }
+        try server.start()
+        defer { server.stop() }
+        // Hiç istek yazmayan bağlantılar okuma zaman aşımına kadar yer tutar.
+        let idle = try (0..<AgentSocketServer.connectionLimit).map { _ in
+            let descriptor = try AgentSocket.open()
+            XCTAssertEqual(try AgentSocket.withAddress(path) { connect(descriptor, $0, $1) }, 0)
+            return descriptor
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let rejected = await Task.detached { try? AgentSocket.call(Data("x".utf8), path: path) }.value
+        XCTAssertTrue(rejected == nil || rejected == Data(), "sınırı aşan bağlantı yanıtsız kapanır")
+        idle.forEach { close($0) }
+        var reply: Data?
+        for _ in 0..<20 where reply != Data("ok".utf8) {
+            try await Task.sleep(for: .milliseconds(50))
+            reply = await Task.detached { try? AgentSocket.call(Data("x".utf8), path: path) }.value
+        }
+        XCTAssertEqual(reply, Data("ok".utf8), "kapanan bağlantılar yer açar")
+    }
+
     func testClientRequestsOverPrivateSocket() async throws {
         let path = socketPath()
         let test = TestApp()

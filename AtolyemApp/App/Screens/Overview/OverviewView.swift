@@ -6,6 +6,7 @@ struct OverviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             PrinterCardView(viewModel: viewModel.printer)
+            CameraCardView(viewModel: viewModel.camera)
             LivePrintCardView(viewModel: viewModel.livePrint)
             if !viewModel.reviewBuilds.isEmpty || !viewModel.pendingReviews.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {

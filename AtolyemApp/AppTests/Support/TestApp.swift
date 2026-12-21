@@ -21,7 +21,7 @@ import AtolyemKit
         catalog = LocalCatalog(file: folder.appendingPathComponent("catalog.json"))
         let feedback = Feedback()
         model = AppModel(feedback: feedback, workspace: workspace, defaults: defaults, catalog: catalog, data: RecordData(store: store, feedback: feedback, catalog: true),
-                         records: { [store] _ in store })
+                         records: { [store] _ in store }, cameraFolder: folder.appendingPathComponent("camera-frames"))
         if loaded { model.data.start() }
     }
 

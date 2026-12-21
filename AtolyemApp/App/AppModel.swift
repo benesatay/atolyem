@@ -47,6 +47,9 @@ import AtolyemKit
     private lazy var buildLinks = BuildReconciler(app: self)
     private(set) lazy var backups = RecordBackupWriter(app: self)
     private(set) lazy var cleanups = AgentCleanups(app: self)
+    private let cameraFolder: URL
+    /// Uygulama boyunca yaşar; baskı sürerken kareleri ekran açık olmasa da kaydeder.
+    private(set) lazy var camera = CameraFeed(app: self, store: CameraFrameStore(root: cameraFolder))
     private var subscriptions: [AnyCancellable] = []
 
     /// Kayıt dosyası arşivle birlikte açılışta seçilir; uygulama kurulmadan önce de okunur.
@@ -56,8 +59,9 @@ import AtolyemKit
 
     /// Varsayılanlar ana aktörde kurulur; parametre varsayılanı olarak yazılamaz.
     init(feedback: Feedback, workspace: (any Workspace)? = nil, defaults: UserDefaults = .standard, catalog: LocalCatalog, data: RecordData,
-         records: (@MainActor (String) -> any RecordStore)? = nil) {
+         records: (@MainActor (String) -> any RecordStore)? = nil, cameraFolder: URL = CameraFrameStore.defaultRoot) {
         self.feedback = feedback
+        self.cameraFolder = cameraFolder
         makeRecords = records ?? { LocalRecordStore(url: LocalRecordStore.url(archive: $0)) }
         self.workspace = workspace ?? SystemWorkspace()
         self.defaults = defaults
@@ -86,6 +90,7 @@ import AtolyemKit
             received(data.jobs, loaded: true)
             Task { await self.buildLinks.run() }
         }.store(in: &subscriptions)
+        _ = camera
     }
 
     // MARK: - Türetilmiş durum
@@ -263,9 +268,11 @@ extension AppModel {
             printerSession = session
             printer = client
             connectedSerial = serial
-            channel = LivePrinterChannel(monitor: client) {
+            channel = LivePrinterChannel(monitor: client, makeFileTransfer: {
                 try PrinterProtocolValues.fileTransfer(ip: ip, code: Secrets.get(account: account) ?? "", pin: pin)
-            }
+            }, makeCamera: {
+                try PrinterCamera(ip: ip, code: Secrets.get(account: account) ?? "", pin: pin)
+            })
             client.start()
             return true
         } catch {

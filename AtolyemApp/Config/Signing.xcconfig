@@ -3,4 +3,6 @@ CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =
 
+// .claude/worktrees/<ad> iş kopyası ana kopyanın dosyasını okur; ad-hoc derleme macOS iznini her derlemede yeniden sorar.
+#include? "../../../../../AtolyemApp/Config/Signing.local.xcconfig"
 #include? "Signing.local.xcconfig"

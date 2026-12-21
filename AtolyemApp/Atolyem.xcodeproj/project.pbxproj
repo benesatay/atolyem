@@ -60,6 +60,11 @@
 			path = SharedTests;
 			sourceTree = "<group>";
 		};
+		A70000000000000000000807 /* TestFixtures */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TestFixtures;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +93,7 @@
 				A70000000000000000000802 /* AppTests */,
 				A70000000000000000000804 /* Shared */,
 				A70000000000000000000806 /* SharedTests */,
+				A70000000000000000000807 /* TestFixtures */,
 				A70000000000000000000603 /* Signing.xcconfig */,
 				A70000000000000000000003 /* Products */,
 			);
@@ -136,6 +142,7 @@
 			buildPhases = (
 				A70000000000000000001002 /* Sources */,
 				A70000000000000000000902 /* Frameworks */,
+				A70000000000000000001005 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -145,6 +152,7 @@
 			fileSystemSynchronizedGroups = (
 				A70000000000000000000802 /* AppTests */,
 				A70000000000000000000806 /* SharedTests */,
+				A70000000000000000000807 /* TestFixtures */,
 			);
 			name = AtolyemTests;
 			productName = AtolyemTests;
@@ -195,6 +203,13 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		A70000000000000000001003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000000000000000001005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (

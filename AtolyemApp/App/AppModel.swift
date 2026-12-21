@@ -134,7 +134,8 @@ import AtolyemKit
             await cleanups.run()
             timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
         } catch {
-            feedback.show(error: ArchiveError.describe(error))
+            let denied = ArchiveAccess.failure(root: root)
+            feedback.show(error: denied?.message ?? ArchiveError.describe(error), settings: denied?.settings)
         }
     }
 

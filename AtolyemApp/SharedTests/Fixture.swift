@@ -8,9 +8,10 @@ enum Fixture {
                  filamentCheckPending: checkPending)
     }
 
-    /// `TestFixtures` dosyası.
+    /// Test paketine kopyalanan `TestFixtures` dosyası; kaynak klasörü Masaüstü'ndeyse host uygulama macOS izni isterdi.
     static func file(_ name: String) -> String {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("TestFixtures/" + name).path
+        guard let path = Bundle(for: BundleToken.self).path(forResource: name, ofType: nil) else { fatalError("TestFixtures/\(name) test paketinde yok") }
+        return path
     }
 
     static func monitor(_ state: String?, error: Double? = nil, stale: Bool = false) -> MonitorState {
@@ -33,3 +34,5 @@ enum Fixture {
         Filament(id: id, brand: brand, material: material, color: color, hex: hex, profile: profile, created: "")
     }
 }
+
+private final class BundleToken {}

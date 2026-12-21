@@ -12,7 +12,7 @@ borç `docs/mimari.md` *Mimari borç*'tadır.
   sheet (`AppRoute`, `AppSheet`) onda durur. Sekme ekranlarının view model'lerini pencere boyunca `ContentViewModel`
   tutar.
 - `AppModel` yalnız uygulama geneli state'i taşır: arşiv erişimi (`archive`, `perform`, `run`, 3 sn'lik snapshot)
-  ve yazıcı bağlantısı (`monitor`, `channel`, `connect`). Hata metni `ArchiveError.describe`'dan gelir.
+  ve yazıcı bağlantısı (`monitor`, `channel`, `connect`). Hata metni `ArchiveError.describe`'dan gelir; arşiv kökü izin yüzünden okunamıyorsa `ArchiveAccess` nedenini ve Sistem Ayarları yolunu verir.
 - Hata ve toast `Shared/Feedback`'tedir. Kök view çizer; toast'u VoiceOver'a çizen view okur.
 - Finder, Bambu Studio, pano ve bildirimler `Workspace` protokolünden gider; view model'ler AppKit görmez.
 - Yazıcıya gönderim ve çalışan işin kontrolleri `PrintControlModel`'dedir; yazıcıya giden yol `PrinterChannel`

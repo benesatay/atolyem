@@ -15,10 +15,12 @@ Build paketine, ikon/veri kaynaklarına, branch açmaya, PR/merge'e ve kurulu pa
 - Faz her build'de koşar (`alwaysOutOfDate`) ve `ENABLE_USER_SCRIPT_SANDBOXING = NO`'dur: önceki paketin kalıntısını
   silmesi gerekir.
 - Şemanın test eylemi `ATOLYEM_ARCHIVE`'ı var olmayan bir yola verir; testler için açılan host uygulama
-  gerçek arşivi açmaz.
+  gerçek arşivi açmaz. `TestFixtures` test paketine kopyalanır ve oradan okunur; host uygulama Masaüstü'ndeki kaynak
+  klasörüne dokunup izin istemez.
 - İmza `Config/Signing.xcconfig`'tedir: varsayılan ad-hoc imzadır, temiz klon geliştirici hesabı olmadan derlenir ve
   testleri koşar. Takım kimliği git'e girmeyen `Config/Signing.local.xcconfig`'e yazılır (`DEVELOPMENT_TEAM`,
-  `CODE_SIGN_IDENTITY = Apple Development`). Teslim aracı takım imzası olmayan paketi kurmaz: ajan köprüsü yeni paketi
+  `CODE_SIGN_IDENTITY = Apple Development`). `.claude/worktrees/<ad>` iş kopyaları bu dosyayı ana kopyadan okur; yoksa
+  derleme ad-hoc imzalanır ve macOS Masaüstü iznini her yeni derlemede yeniden sorar. Teslim aracı takım imzası olmayan paketi kurmaz: ajan köprüsü yeni paketi
   önceki uygulamanın imza koşuluna göre denetler (`docs/ajan-erisimi.md`).
 - Xcode projesi `AtolyemKit`'i GitHub'daki `atolyem-kit` sürüm etiketinden alır (`0.1.x`); çözülen sürüm
   `Package.resolved`'dadır ve takip edilir. Kit yanında klonluysa `verify.py` ve teslim aracı git'e girmeyen

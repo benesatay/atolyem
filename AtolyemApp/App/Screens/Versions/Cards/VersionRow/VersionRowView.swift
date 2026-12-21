@@ -15,6 +15,7 @@ struct VersionRowView: View {
                 HStack(spacing: 6) {
                     Text(viewModel.projectName).font(.body.weight(.medium)).lineLimit(1)
                     if viewModel.isFinal { StatusBadge(label: StateLabel(text: "Nihai", tone: .positive)) }
+                    if viewModel.isKept { StatusBadge(label: StateLabel(text: "Saklanıyor", tone: .neutral)) }
                 }
                 if let verification = viewModel.verification {
                     Text(verification).font(.caption).textSelection(.enabled)
@@ -39,6 +40,8 @@ struct VersionRowView: View {
                 if viewModel.buildID != nil {
                     Button("İşi aç") { viewModel.openBuild() }
                 }
+                Button(viewModel.isKept ? "Saklamayı bırak" : "Sakla") { Task { await viewModel.setKept(!viewModel.isKept) } }
+                    .help("Saklanan sürüm, daha yeni bir baskı bitse de silinmez")
                 if viewModel.canMarkFinal {
                     Button("Nihai sürüm yap") { Task { await viewModel.markFinal() } }
                 }

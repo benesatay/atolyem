@@ -50,6 +50,7 @@ import AtolyemKit
     private let cameraFolder: URL
     /// Uygulama boyunca yaşar; baskı sürerken kareleri ekran açık olmasa da kaydeder.
     private(set) lazy var camera = CameraFeed(app: self, store: CameraFrameStore(root: cameraFolder))
+    private(set) lazy var retention = ArchiveRetention(app: self, defaults: defaults)
     private var subscriptions: [AnyCancellable] = []
 
     /// Kayıt dosyası arşivle birlikte açılışta seçilir; uygulama kurulmadan önce de okunur.
@@ -83,6 +84,10 @@ import AtolyemKit
         data.$cleanups.combineLatest(data.$versions, data.$projects, data.$isLoaded).sink { [weak self] _, _, _, loaded in
             guard loaded, let self else { return }
             Task { await self.cleanups.run() }
+        }.store(in: &subscriptions)
+        data.$versions.combineLatest(data.$jobs, data.$isLoaded).sink { [weak self] _, _, loaded in
+            guard loaded, let self else { return }
+            Task { await self.retention.run() }
         }.store(in: &subscriptions)
         data.$isLoaded.removeDuplicates().sink { [weak self] loaded in
             guard let self else { return }
@@ -132,6 +137,7 @@ import AtolyemKit
             await refresh()
             await buildLinks.run()
             await cleanups.run()
+            await retention.run()
             timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
         } catch {
             let denied = ArchiveAccess.failure(root: root)
@@ -187,6 +193,7 @@ import AtolyemKit
             return
         }
         await backups.run()
+        await retention.retryIfWaiting()
     }
 
     /// Yenileme her 3 sn'de çalışır; değişmeyen değer yeniden atanırsa her ekran yeniden çizilir.

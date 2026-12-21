@@ -33,6 +33,8 @@ import AtolyemKit
     }
 
     var isFinal: Bool { version.isFinal }
+    /// Sakla işaretli sürüm yerini yeni baskı alsa da silinmez (kit PB-12).
+    var isKept: Bool { version.keep }
     var detail: String { [plate?.title, version.label, ArchiveDate.text(version.created)].compactMap { $0 }.joined(separator: " · ") }
     var note: String? { version.note.isEmpty ? nil : version.note }
     var canPrint: Bool { control.canSend }
@@ -52,6 +54,13 @@ import AtolyemKit
         guard let result = await app.perform({ try $0.setFinal(version, versions: versions, jobs: jobs) }) else { return }
         do { try await app.data.write(versions: result.versions, modelFeedback: result.feedback.map { [$0] } ?? []) } catch {
             app.feedback.show(error: "Nihai sürüm kaydedilemedi: " + AppFailure.describe(error))
+        }
+    }
+
+    // İş kuralı: docs/memory-bank/print-builds.md (PB-12), kit reposunda.
+    func setKept(_ keep: Bool) async {
+        do { try await app.data.write(versions: [RetentionRules.keeping(version, keep)]) } catch {
+            app.feedback.show(error: "Sürümün saklama işareti kaydedilemedi: " + AppFailure.describe(error))
         }
     }
 

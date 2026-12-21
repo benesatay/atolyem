@@ -8,6 +8,7 @@ import Foundation
         self.agent = agent
         super.init(app: app, coordinator: coordinator)
         forward(agent.objectWillChange)
+        forward(app.retention.objectWillChange)
     }
 
     var root: String? { app.root }
@@ -22,6 +23,12 @@ import Foundation
 
     func setAgentAccess(_ enabled: Bool) {
         agent.setEnabled(enabled)
+    }
+
+    var keepsOnlyLatestPrint: Bool { app.retention.enabled }
+
+    func setKeepsOnlyLatestPrint(_ enabled: Bool) {
+        app.retention.setEnabled(enabled)
     }
 
     func useArchive(at url: URL) async {

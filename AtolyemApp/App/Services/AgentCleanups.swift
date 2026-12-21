@@ -19,6 +19,14 @@ import AtolyemKit
         try data.ready()
         let cleanup = try CleanupRules.plan(versionIDs: versionIDs, projectIDs: projectIDs, versions: data.versions, projects: data.projects,
                                             jobs: data.jobs, builds: data.builds)
+        try await apply(cleanup)
+        return cleanup
+    }
+
+    /// Planlanmış temizliği uygular; saklama kuralının temizliği de geri alınabilsin diye bu yoldan geçer (PB-12).
+    func apply(_ cleanup: Cleanup) async throws {
+        let data = app.data
+        try data.ready()
         inFlight.insert(cleanup.id)
         defer { inFlight.remove(cleanup.id) }
         try await app.archive { try $0.trash(cleanup) }
@@ -28,7 +36,6 @@ import AtolyemKit
             _ = try? await app.archive { try $0.restoreTrash(id: cleanup.id) }
             throw error
         }
-        return cleanup
     }
 
     func undo(_ id: String) async throws {

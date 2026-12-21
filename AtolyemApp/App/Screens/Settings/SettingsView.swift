@@ -19,6 +19,11 @@ struct SettingsView: View {
                                 Task { await viewModel.useArchive(at: url) }
                             }
                         }
+                        Divider()
+                        Toggle("Yalnız son basılan sürümü sakla", isOn: Binding(get: { viewModel.keepsOnlyLatestPrint },
+                                                                                set: { viewModel.setKeepsOnlyLatestPrint($0) }))
+                        Text("Her parçanın en son biten baskısının sürümü Git'e gider. Ondan önceki sürümler, yeni sürüm Git'e gönderildikten sonra silinir ve 30 gün Sürümler'den geri alınabilir. Saklanan ve nihai sürümler kalır; basılmamış yeni sürümler yalnız Mac'te durur.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

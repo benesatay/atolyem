@@ -33,8 +33,6 @@ struct CameraCardView: View {
                     }
                 }
             }
-            .onAppear { viewModel.appear() }
-            .onDisappear { viewModel.disappear() }
         }
     }
 }

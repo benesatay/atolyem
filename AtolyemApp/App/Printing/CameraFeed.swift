@@ -3,8 +3,6 @@ import Combine
 import ImageIO
 import AtolyemKit
 
-/// Yazıcı kamerasının akışı: kamera kartı görünürken ya da baskı sürerken açık kalır. Baskı sırasında kareler aralıklı
-/// olarak `CameraFrameStore`'a yazılır; yazıcı aynı anda az izleyiciye izin verdiği için başka zaman bağlantı tutulmaz.
 @MainActor final class CameraFeed: ObservableObject {
     @Published private(set) var frame: CGImage?
     /// Son bağlantı hatası; yeni kare gelince silinir.
@@ -16,7 +14,6 @@ import AtolyemKit
     private let saveInterval: TimeInterval
     private let retryDelay: Duration
     private let now: () -> Date
-    private var viewers = 0
     private var monitor = MonitorState.disconnected
     private var streamSession: UUID?
     private var stream: Task<Void, Never>?
@@ -37,16 +34,6 @@ import AtolyemKit
 
     deinit { stream?.cancel() }
 
-    func addViewer() {
-        viewers += 1
-        update(monitor)
-    }
-
-    func removeViewer() {
-        viewers = max(0, viewers - 1)
-        update(monitor)
-    }
-
     private func update(_ next: MonitorState) {
         monitor = next
         let state = next.data.gcode_state ?? ""
@@ -54,7 +41,7 @@ import AtolyemKit
         if JobState.sendable.contains(state) { printStarted = nil; lastSaved = nil }
         if isRecording != (printStarted != nil) { isRecording = printStarted != nil }
         let channel = next.status == .connected ? app?.channel : nil
-        let wanted = channel != nil && (viewers > 0 || JobState.stoppable.contains(state))
+        let wanted = channel != nil && JobState.stoppable.contains(state)
         // Yeniden bağlanınca eski oturumun akışı yeni yazıcı bilgisiyle açılmaz.
         if stream != nil, !wanted || streamSession != app?.printerSession { close() }
         if wanted, stream == nil, let channel, let session = app?.printerSession { open(channel, session: session) }
@@ -86,6 +73,7 @@ import AtolyemKit
         streamSession = nil
         isOpen = false
         frame = nil
+        problem = nil
     }
 
     private func received(_ jpeg: Data) {

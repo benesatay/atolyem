@@ -47,11 +47,11 @@ final class CameraFeedTests: XCTestCase {
         }.sorted()
     }
 
-    func testViewerOpensCameraAndLeavingClosesIt() async throws {
-        let feed = makeFeed()
+    func testCameraOpensForPreparationAndClosesOnFailure() async throws {
+        let feed = test.model.camera
         connect("IDLE")
-        XCTAssertEqual(channel.cameraOpens, 0, "izleyici ve baskı yokken kamera açılmaz")
-        feed.addViewer()
+        XCTAssertFalse(feed.isOpen)
+        connect("PREPARE")
         XCTAssertTrue(feed.isOpen)
         try await until { streams.count == 1 }
         streams.yield(Data([0, 1, 2]))
@@ -60,18 +60,16 @@ final class CameraFeedTests: XCTestCase {
         XCTAssertEqual(feed.frame?.width, 4, "JPEG olmayan veri atlanır")
         XCTAssertFalse(feed.isRecording)
 
-        feed.removeViewer()
+        connect("FAILED")
         XCTAssertFalse(feed.isOpen)
         XCTAssertNil(feed.frame)
         try await until { streams.closed == 1 }
-        XCTAssertEqual(streams.closed, 1, "kart kapanınca yazıcıdaki izleyici yeri bırakılır")
-        XCTAssertEqual(savedFrames(), [], "baskı yokken kare kaydedilmez")
+        XCTAssertEqual(streams.closed, 1, "baskı hata verince yazıcıdaki izleyici yeri bırakılır")
     }
 
     func testDisconnectedPrinterKeepsCameraClosed() {
-        let feed = makeFeed()
-        test.model.monitor = Fixture.monitor("IDLE")
-        feed.addViewer()
+        let feed = test.model.camera
+        test.model.monitor = Fixture.monitor("RUNNING")
         XCTAssertFalse(feed.isOpen, "bağlantı kanalı yokken açılmaz")
         test.model.channel = channel
         test.model.monitor.status = .error
@@ -106,33 +104,31 @@ final class CameraFeedTests: XCTestCase {
         XCTAssertTrue(feed.isOpen)
 
         test.model.monitor.data.gcode_state = "FINISH"
-        XCTAssertFalse(feed.isOpen, "baskı bitince izleyici yoksa kamera kapanır")
+        XCTAssertFalse(feed.isOpen, "baskı bitince kamera kapanır")
         XCTAssertFalse(feed.isRecording)
     }
 
     func testErrorIsShownAndCameraReopensAfterDelay() async throws {
         let feed = makeFeed(retry: .milliseconds(10))
-        connect("IDLE")
-        feed.addViewer()
-        try await until { streams.count == 1 }
+        connect("PREPARE")
+        try await until { streams.count == 2 }
         streams.fail(PrinterError.cameraRefused)
         try await until { feed.problem != nil }
         XCTAssertEqual(feed.problem, PrinterError.cameraRefused.localizedDescription)
-        try await until { streams.count == 2 }
-        XCTAssertEqual(streams.count, 2, "hata sonrası bekleyip yeniden bağlanır")
+        try await until { streams.count == 3 }
+        XCTAssertEqual(streams.count, 3, "hata sonrası bekleyip yeniden bağlanır")
         streams.yield(CameraImages.jpeg)
         try await until { feed.frame != nil }
         XCTAssertNil(feed.problem, "yeni kare hatayı siler")
     }
 
     func testReconnectingPrinterReopensCameraOnNewSession() async throws {
-        let feed = makeFeed()
-        connect("IDLE")
-        feed.addViewer()
+        let feed = test.model.camera
+        connect("PREPARE")
         try await until { streams.count == 1 }
         test.model.disconnect()
         XCTAssertFalse(feed.isOpen)
-        connect("IDLE")
+        connect("PREPARE")
         try await until { streams.count == 2 }
         XCTAssertTrue(feed.isOpen)
         try await until { streams.closed == 1 }
@@ -143,9 +139,8 @@ final class CameraFeedTests: XCTestCase {
         weak var released: CameraFeed?
         var feed: CameraFeed? = makeFeed()
         released = feed
-        connect("IDLE")
-        feed?.addViewer()
-        try await until { streams.count == 1 }
+        connect("PREPARE")
+        try await until { streams.count == 2 }
         streams.yield(CameraImages.jpeg)
         try await until { feed?.frame != nil }
         feed = nil
@@ -161,7 +156,7 @@ private final class Clock: @unchecked Sendable {
     var now = Date(timeIntervalSince1970: 0)
 }
 
-/// Sahte kanalın her kamera açılışında verdiği akışlar; kare bütün akışlara, hata son açılana gider.
+/// Sahte kanalın her kamera açılışında verdiği akışlar; kare bütün akışlara, hata da bütün akışlara gider.
 final class CameraStreams: @unchecked Sendable {
     private let lock = NSLock()
     private var continuations: [AsyncThrowingStream<Data, Error>.Continuation] = []
@@ -179,7 +174,7 @@ final class CameraStreams: @unchecked Sendable {
 
     func yield(_ data: Data) { lock.withLock { continuations }.forEach { $0.yield(data) } }
 
-    func fail(_ error: Error) { lock.withLock { continuations.last }?.finish(throwing: error) }
+    func fail(_ error: Error) { lock.withLock { continuations }.forEach { $0.finish(throwing: error) } }
 
     private func ended() { lock.withLock { terminated += 1 } }
 }

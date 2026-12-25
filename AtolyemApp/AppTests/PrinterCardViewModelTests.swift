@@ -47,6 +47,52 @@ final class PrinterCardViewModelTests: XCTestCase {
         XCTAssertEqual(channel.commands, [.pause])
     }
 
+    func testManualLightFollowsPrinterWithCameraClosedWhileIdle() async {
+        test.model.channel = channel
+        test.model.monitor = Fixture.monitor("IDLE")
+        XCTAssertNil(card.lightOn)
+        await card.setLight(on: true)
+        test.model.monitor.data.chamberLight = .off
+        XCTAssertEqual(card.lightOn, false)
+        XCTAssertTrue(channel.commands.isEmpty)
+        await card.setLight(on: true)
+        XCTAssertEqual(card.lightOn, false)
+        test.model.monitor.data.chamberLight = .on
+        XCTAssertEqual(card.lightOn, true)
+        await card.setLight(on: false)
+        XCTAssertEqual(channel.commands, [.chamberLight(on: true), .chamberLight(on: false)])
+        XCTAssertFalse(test.model.camera.isOpen)
+        XCTAssertEqual(channel.cameraOpens, 0)
+    }
+
+    func testLightRequiresFreshConnection() async {
+        test.model.channel = channel
+        test.model.monitor = Fixture.monitor("IDLE", stale: true)
+        test.model.monitor.data.chamberLight = .on
+        XCTAssertNil(card.lightOn)
+        await card.setLight(on: false)
+        test.model.monitor.stale = false
+        test.model.monitor.status = .disconnected
+        XCTAssertNil(card.lightOn)
+        await card.setLight(on: false)
+        XCTAssertTrue(channel.commands.isEmpty)
+    }
+
+    func testLightFailureDuringPrintingKeepsControlsAndActualState() async {
+        test.model.channel = channel
+        test.model.monitor = Fixture.monitor("RUNNING")
+        test.model.monitor.data.chamberLight = .on
+        channel.sendError = PrinterError.commandRejected
+        await card.setLight(on: false)
+        XCTAssertEqual(test.model.feedback.error, PrinterError.commandRejected.errorDescription)
+        XCTAssertEqual(card.lightOn, true)
+        XCTAssertFalse(card.changingLight)
+        XCTAssertTrue(card.canStop)
+        channel.sendError = nil
+        await card.setLight(on: false)
+        XCTAssertEqual(channel.commands, [.chamberLight(on: false)])
+    }
+
     func testStopAsksForConfirmation() async {
         test.model.monitor = Fixture.monitor("PAUSE")
         test.model.channel = channel

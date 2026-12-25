@@ -23,6 +23,9 @@ import AtolyemKit
     /// Bağlı değilken son bilinen rapor varsa o gösterilir; hiç rapor yoksa bağlanma çağrısı.
     var needsConnection: Bool { !isConnected && report.isEmpty }
     var isPrinting: Bool { app.isPrinting }
+    var lightOn: Bool? { control.lightOn }
+    var changingLight: Bool { control.changingLight }
+    func setLight(on: Bool) async { await control.setLight(on: on) }
 
     /// Harici makara için yazıcıya girilmiş filament; makarayı yazıcı algılamaz.
     var spoolName: String? { report.vt_tray.flatMap(catalog.name(for:)) }

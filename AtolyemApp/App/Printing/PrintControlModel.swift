@@ -121,6 +121,7 @@ import AtolyemKit
     /// Gönderim başarısızsa onay sayfasında gösterilir; sayfa açık kalır.
     @Published private(set) var sendFailure: String?
     @Published private(set) var working = false
+    @Published private(set) var changingLight = false
     @Published private(set) var confirmingStop = false
     private var subscriptions: [AnyCancellable] = []
 
@@ -320,6 +321,28 @@ import AtolyemKit
             let result = try await Task.detached { try PrinterFileVerification(local: URL(fileURLWithPath: path), remote: remote) }.value
             return "SD karşılaştırması: \(result.matches ? "Aynı" : "FARKLI"). Yerel \(result.localBytes) bayt, yazıcı \(result.remoteBytes) bayt. SHA-256: \(result.localSHA256) / \(result.remoteSHA256)"
         } catch { return Self.describe(error) }
+    }
+
+    var lightOn: Bool? {
+        guard isConnected, !app.monitor.stale else { return nil }
+        switch app.monitor.data.chamberLight {
+        case .on: return true
+        case .off: return false
+        case .unknown, nil: return nil
+        }
+    }
+
+    func setLight(on: Bool) async {
+        guard !changingLight, let lightOn, lightOn != on, let channel = app.channel else { return }
+        let session = app.printerSession
+        changingLight = true
+        defer { changingLight = false }
+        do {
+            try await channel.send(.chamberLight(on: on))
+        } catch {
+            guard app.printerSession == session, !(error is CancellationError) else { return }
+            show(error: Self.describe(error))
+        }
     }
 
     // MARK: - Çalışan iş

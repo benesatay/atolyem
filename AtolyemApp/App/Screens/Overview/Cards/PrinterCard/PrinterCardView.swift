@@ -10,6 +10,7 @@ struct PrinterCardView: View {
                     Label("Bambu Lab A1", systemImage: "printer.fill").font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if viewModel.isConnected {
+                        light
                         StatusBadge(label: viewModel.status)
                     } else {
                         Text(viewModel.connection).font(.callout).foregroundStyle(.secondary)
@@ -30,6 +31,23 @@ struct PrinterCardView: View {
                     temperatures
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var light: some View {
+        if let on = viewModel.lightOn {
+            if viewModel.changingLight {
+                ProgressView().controlSize(.small).accessibilityLabel("Işık durumu bekleniyor")
+            }
+            Toggle(isOn: Binding(get: { on }, set: { value in
+                Task { await viewModel.setLight(on: value) }
+            })) {
+                Label("Işık", systemImage: on ? "lightbulb.fill" : "lightbulb")
+            }
+            .toggleStyle(.switch)
+            .disabled(viewModel.changingLight)
+        } else {
+            Text("Işık durumu bilinmiyor").font(.callout).foregroundStyle(.secondary)
         }
     }
 

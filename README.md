@@ -1,8 +1,8 @@
 # Atölyem
 
 A SwiftUI macOS app for a personal 3D printing workshop: it watches a Bambu Lab A1 on the local network, keeps a
-versioned archive of every print, and holds filament records. Version 0.1.3, preview. The camera stays off. Only four
-commands reach the printer: send and start an archived version, pause, resume and stop.
+versioned archive of every print, and holds filament records. Version 0.1.3, preview. The camera stays off outside prints.
+The Overview card lets you switch the A1 light on or off independently and shows the state reported by the printer.
 
 ## What it does
 
@@ -44,7 +44,7 @@ where it creates a new archive.
 The printer connection goes only to the private IPv4 address you choose, on port 8883, and the access code is sent
 only after the TLS certificate pin is checked. The access code is kept in the macOS Keychain and never written to
 process arguments, logs or the archive. The client subscribes only to status reports and publishes only a closed set of
-commands (`project_file`, `stop`, `pause`, `resume`): no G-code, temperature, fan or firmware commands. Records stay in
+commands (`project_file`, `stop`, `pause`, `resume`, manual `chamber_light` via `ledctrl`). Records stay in
 the local archive and are not sent to any server. No absolute security guarantee is given. See
 [SECURITY.md](SECURITY.md) to report a vulnerability.
 

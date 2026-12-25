@@ -32,7 +32,7 @@ struct SettingsView: View {
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
                         Toggle("Otomatik aydınlatma", isOn: Binding(get: { viewModel.automaticLighting }, set: { viewModel.setAutomaticLighting($0) }))
-                        Text("Baskı sırasında 19.00–07.00 arasında veya görüntü karardığında ışık yanar. Baskı bitince yalnızca otomatik açılan ışık söner. Işığı elle değiştirirsen o baskı boyunca seçim korunur.")
+                        Text("Baskı sırasında kamera art arda üç karanlık kare algılarsa ışık yanar. Baskı bitince yalnızca otomatik açılan ışık söner. Işığı elle değiştirirsen o baskı boyunca seçim korunur.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }

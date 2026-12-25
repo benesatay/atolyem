@@ -14,6 +14,7 @@ enum JobState {
         case .resume: "Baskı devam ediyor"
         case .stop: "Baskı durduruldu"
         case .projectFile: "Baskı gönderildi"
+        case .chamberLight(let on): on ? "Işık açıldı" : "Işık kapatıldı"
         }
     }
 

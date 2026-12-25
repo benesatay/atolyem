@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/benesatay/atolyem-kit",
       "state" : {
-        "revision" : "73d48bd6ca09c4e39da209e75039df6aaffb0dca",
-        "version" : "0.1.4"
+        "revision" : "f2ecf28c6a31eff6df6ea3ec689e1bc5f77e0e21",
+        "version" : "0.2.0"
       }
     }
   ],

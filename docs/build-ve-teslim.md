@@ -22,12 +22,12 @@ Build paketine, ikon/veri kaynaklarına, branch açmaya, PR/merge'e ve kurulu pa
   `CODE_SIGN_IDENTITY = Apple Development`). `.claude/worktrees/<ad>` iş kopyaları bu dosyayı ana kopyadan okur; yoksa
   derleme ad-hoc imzalanır ve macOS Masaüstü iznini her yeni derlemede yeniden sorar. Teslim aracı takım imzası olmayan paketi kurmaz: ajan köprüsü yeni paketi
   önceki uygulamanın imza koşuluna göre denetler (`docs/ajan-erisimi.md`).
-- Xcode projesi `AtolyemKit`'i GitHub'daki `atolyem-kit` sürüm etiketinden alır (`0.1.x`); çözülen sürüm
+- Xcode projesi `AtolyemKit`'i GitHub'daki `atolyem-kit` sürüm etiketinden alır (`0.2.x`); çözülen sürüm
   `Package.resolved`'dadır ve takip edilir. Kit yanında klonluysa `verify.py` ve teslim aracı git'e girmeyen
   `Atolyem.xcworkspace`'i üretir ve kiti yandaki klasörden derler; testler ve kurulu paket bu kitle çalışır. Kit'e
   dokunan işte kit dalının son commit'ine yeni sürüm etiketi verilip push edilir ve uygulama dalında `Package.resolved`
   o commit'e güncellenir; `ship.py merge` sabitlenen commit kit dalının son commit'i değilse durur. Kırıcı kit
-  değişikliğinde küçük sürüm artar (`0.2.0`) ve projedeki en düşük sürüm de güncellenir.
+  değişikliğinde küçük sürüm artar ve projedeki en düşük sürüm de güncellenir.
 - Doğrudan paket kurulumu kapalıdır. Teslim aracı ana dizinde test edilen uygulama ve kit ağaçlarını
   birleşen kaynakla karşılaştırır. Arşivden hazırlanan imzalı kopya kurulduktan sonra uygulamayı yeniden
   başlatır, imzayı ve çalıştırılabilir dosyanın özetini tekrar doğrular. Yarım kalan kurulum

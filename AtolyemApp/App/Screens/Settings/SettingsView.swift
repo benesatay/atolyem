@@ -28,6 +28,16 @@ struct SettingsView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("Baskı kamerası")
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Otomatik aydınlatma", isOn: Binding(get: { viewModel.automaticLighting }, set: { viewModel.setAutomaticLighting($0) }))
+                        Text("Baskı sırasında 19.00–07.00 arasında veya görüntü karardığında ışık yanar. Baskı bitince yalnızca otomatik açılan ışık söner. Işığı elle değiştirirsen o baskı boyunca seçim korunur.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
                 SectionTitle("Bildirimler")
                 Card {
                     HStack {

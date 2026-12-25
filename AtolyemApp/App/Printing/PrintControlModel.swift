@@ -335,6 +335,7 @@ import AtolyemKit
     func setLight(on: Bool) async {
         guard !changingLight, let lightOn, lightOn != on, let channel = app.channel else { return }
         let session = app.printerSession
+        app.camera.lighting.manualChange()
         changingLight = true
         defer { changingLight = false }
         do {

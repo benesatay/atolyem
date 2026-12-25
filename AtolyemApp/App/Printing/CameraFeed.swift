@@ -9,6 +9,7 @@ import AtolyemKit
     @Published private(set) var problem: String?
     @Published private(set) var isOpen = false
     @Published private(set) var isRecording = false
+    let lighting: AutomaticLighting
     private weak var app: AppModel?
     private let store: CameraFrameStore
     private let saveInterval: TimeInterval
@@ -24,6 +25,7 @@ import AtolyemKit
     init(app: AppModel, store: CameraFrameStore, saveInterval: TimeInterval = 10, retryDelay: Duration = .seconds(15),
          now: @escaping () -> Date = Date.init) {
         self.app = app
+        lighting = AutomaticLighting(app: app, now: now)
         self.store = store
         self.saveInterval = saveInterval
         self.retryDelay = retryDelay
@@ -45,6 +47,7 @@ import AtolyemKit
         // Yeniden bağlanınca eski oturumun akışı yeni yazıcı bilgisiyle açılmaz.
         if stream != nil, !wanted || streamSession != app?.printerSession { close() }
         if wanted, stream == nil, let channel, let session = app?.printerSession { open(channel, session: session) }
+        lighting.update(next, cameraOpen: isOpen)
     }
 
     private func open(_ channel: any PrinterChannel, session: UUID) {
@@ -80,6 +83,7 @@ import AtolyemKit
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
         frame = image
+        lighting.update(monitor, cameraOpen: isOpen, frame: image)
         if problem != nil { problem = nil }
         guard let started = printStarted, monitor.data.gcode_state == "RUNNING" else { return }
         let time = now()

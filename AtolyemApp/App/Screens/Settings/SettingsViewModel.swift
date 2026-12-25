@@ -9,6 +9,7 @@ import Foundation
         super.init(app: app, coordinator: coordinator)
         forward(agent.objectWillChange)
         forward(app.retention.objectWillChange)
+        forward(app.camera.lighting.objectWillChange)
     }
 
     var root: String? { app.root }
@@ -23,6 +24,12 @@ import Foundation
 
     func setAgentAccess(_ enabled: Bool) {
         agent.setEnabled(enabled)
+    }
+
+    var automaticLighting: Bool { app.camera.lighting.enabled }
+
+    func setAutomaticLighting(_ enabled: Bool) {
+        app.camera.lighting.setEnabled(enabled)
     }
 
     var keepsOnlyLatestPrint: Bool { app.retention.enabled }

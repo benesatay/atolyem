@@ -15,15 +15,20 @@ final class AutomaticLightingTests: XCTestCase {
         test = TestApp()
         channel = FakeChannel()
         app.channel = channel
-        hour(19)
+        _ = app.camera
     }
 
     override func tearDown() async throws {
         test.tearDown()
     }
 
-    private func hour(_ value: Int) {
-        lighting.now = { Calendar.current.date(bySettingHour: value, minute: 0, second: 0, of: Date())! }
+    private func frames(gray: UInt8 = 19) throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 32,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.setFillColor(gray: CGFloat(gray) / 255, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        let image = try XCTUnwrap(context.makeImage())
+        for _ in 0..<3 { lighting.update(app.monitor, cameraOpen: app.camera.isOpen, frame: image) }
     }
 
     private func report(_ state: String, _ light: PrinterReport.ChamberLight?, stale: Bool = false) {
@@ -38,12 +43,16 @@ final class AutomaticLightingTests: XCTestCase {
         XCTAssertEqual(channel.commands, commands)
     }
 
-    func testNightPreparationAndConfirmedFinish() async throws {
+    func testDarkPreparationAndConfirmedFinish() async throws {
         XCTAssertTrue(lighting.enabled)
         report("IDLE", .off)
         XCTAssertFalse(app.camera.isOpen)
         report("PREPARE", .off)
         XCTAssertTrue(app.camera.isOpen)
+        try await expect([])
+        try frames(gray: 64)
+        try await expect([])
+        try frames(gray: 63)
         try await expect([.chamberLight(on: true)])
         report("RUNNING", .on)
         report("FINISH", .on)
@@ -52,23 +61,26 @@ final class AutomaticLightingTests: XCTestCase {
         XCTAssertFalse(app.camera.isOpen)
     }
 
-    func testEveningTransitionRequiresFreshKnownState() async throws {
-        hour(7)
+    func testDarkFramesRequireFreshKnownState() async throws {
         report("RUNNING", .off)
+        try frames(gray: 210)
         try await expect([])
-        hour(19)
         report("RUNNING", .off, stale: true)
+        try frames()
         report("RUNNING", nil)
+        try frames()
         report("RUNNING", .unknown)
+        try frames()
         try await expect([])
         report("PAUSE", .off)
+        try frames()
         try await expect([.chamberLight(on: true)])
         report("FAILED", .off)
+        try frames()
         try await expect([.chamberLight(on: true)])
     }
 
-    func testDaylightNeedsThreeConsecutiveDarkFrames() async throws {
-        hour(12)
+    func testCameraNeedsThreeConsecutiveDarkFrames() async throws {
         let streams = CameraStreams()
         channel.onCamera = { streams.open() }
         report("PREPARE", .off)
@@ -93,15 +105,18 @@ final class AutomaticLightingTests: XCTestCase {
 
     func testManualOffSurvivesReconnectUntilNextPrint() async throws {
         report("RUNNING", .off)
+        try frames()
         try await expect([.chamberLight(on: true)])
         report("RUNNING", .on)
         await PrintControlModel(app: app).setLight(on: false)
         app.disconnect()
         app.channel = channel
         report("RUNNING", .off)
+        try frames()
         report("FINISH", .off)
         try await expect([.chamberLight(on: true), .chamberLight(on: false)])
         report("PREPARE", .off)
+        try frames()
         try await expect([.chamberLight(on: true), .chamberLight(on: false), .chamberLight(on: true)])
     }
 
@@ -110,29 +125,34 @@ final class AutomaticLightingTests: XCTestCase {
         report("FINISH", .on)
         report("RUNNING", .on)
         report("RUNNING", .off)
+        try frames()
         try await expect([])
         report("FINISH", .off)
         report("RUNNING", .off)
+        try frames()
         try await expect([.chamberLight(on: true)])
         report("RUNNING", .on)
         report("RUNNING", .off)
+        try frames()
         report("RUNNING", .on)
         report("FAILED", .on)
         try await expect([.chamberLight(on: true)])
     }
 
     func testRejectedRequestNeverOwnsTheLight() async throws {
-        hour(6)
         channel.sendError = PrinterError.commandRejected
         report("PREPARE", .off)
+        try frames()
         try await expect([])
         channel.sendError = nil
         report("RUNNING", .off)
+        try frames()
         try await expect([])
         report("RUNNING", .on)
         report("FINISH", .on)
         try await expect([])
         report("PREPARE", .off)
+        try frames()
         try await expect([.chamberLight(on: true)])
     }
 
@@ -140,6 +160,7 @@ final class AutomaticLightingTests: XCTestCase {
         lighting.setEnabled(false)
         XCTAssertFalse(AutomaticLighting(app: app).enabled)
         report("RUNNING", .off)
+        try frames()
         try await expect([])
         await PrintControlModel(app: app).setLight(on: true)
         lighting.setEnabled(true)

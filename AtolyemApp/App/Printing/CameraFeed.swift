@@ -25,7 +25,7 @@ import AtolyemKit
     init(app: AppModel, store: CameraFrameStore, saveInterval: TimeInterval = 10, retryDelay: Duration = .seconds(15),
          now: @escaping () -> Date = Date.init) {
         self.app = app
-        lighting = AutomaticLighting(app: app, now: now)
+        lighting = AutomaticLighting(app: app)
         self.store = store
         self.saveInterval = saveInterval
         self.retryDelay = retryDelay

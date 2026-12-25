@@ -10,7 +10,6 @@ import AtolyemKit
 
     private static let key = "automaticLighting"
     private weak var app: AppModel?
-    var now: () -> Date
     @Published private(set) var enabled: Bool
     private var phase = Phase.waiting
     private var darkFrames = 0
@@ -19,9 +18,8 @@ import AtolyemKit
     private var sawOn = false
     private var request: Task<Void, Never>?
 
-    init(app: AppModel, now: @escaping () -> Date = Date.init) {
+    init(app: AppModel) {
         self.app = app
-        self.now = now
         enabled = app.defaults.object(forKey: Self.key) as? Bool ?? true
     }
 
@@ -85,12 +83,9 @@ import AtolyemKit
             darkFrames = 0
             return
         }
-        let hour = Calendar.current.component(.hour, from: now())
-        if (7..<19).contains(hour) {
-            guard let frame else { return }
-            darkFrames = Self.isDark(frame) ? darkFrames + 1 : 0
-            guard darkFrames >= 3 else { return }
-        }
+        guard let frame else { return }
+        darkFrames = Self.isDark(frame) ? darkFrames + 1 : 0
+        guard darkFrames >= 3 else { return }
         phase = .requesting
         send(true, app: app)
     }

@@ -39,7 +39,7 @@ import OSLog
 
         let direct = [AgentTools.status, AgentTools.printHistory, AgentTools.listProjects, AgentTools.listVersions, AgentTools.listFilaments,
                       AgentTools.searchProjects, AgentTools.openScreen, AgentTools.previewPlates,
-                      AgentTools.previewToolpath, AgentTools.requestPrint, AgentTools.addFilament, AgentTools.prepareRun]
+                      AgentTools.previewToolpath, AgentTools.requestPrint, AgentTools.closePrintDialog, AgentTools.addFilament, AgentTools.prepareRun]
         if direct.contains(name) || (name == AgentTools.prepareInspect && isProjectModel(arguments, root: archiveRoot))
             || (name == AgentTools.importVersion && isProjectPair(arguments, root: archiveRoot)) {
             granted = true

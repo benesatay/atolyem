@@ -184,6 +184,92 @@ import XCTest
         XCTAssertEqual(again, .failure("Yazdır sayfası zaten açık."))
     }
 
+    func testClosePrintDialogMakesRoomForCleanupConsentAndTheNextVersion() async throws {
+        try await test.startArchive()
+        let previous = try await importFixture()
+        let next = try await importFixture()
+        let channel = FakeChannel()
+        app.channel = channel
+        app.monitor = Fixture.monitor("IDLE", error: 0)
+        let router = AppRouter()
+        let control = PrintControlModel(app: app, coordinator: router)
+        let commands = AgentCommands(app: app, preparation: preparation, control: control, filaments: filaments, coordinator: router)
+        let directory = "/tmp/atolyem-" + UUID().uuidString.prefix(8)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let path = directory + "/agent.sock"
+        var prompts: [Bool] = []
+        let host = AgentHost(defaults: test.defaults, feedback: app.feedback, path: path, prompt: { _, _, sensitive, _ in
+            guard !router.isPresenting else { return false }
+            prompts.append(sensitive)
+            return !sensitive
+        }) { await commands.handle($0) }
+        host.start()
+        host.setEnabled(true)
+        defer { host.stop() }
+        func send(_ tool: String, version: String) async -> AgentReply {
+            await Task.detached {
+                let args = tool == AgentTools.cleanup ? ["versions": [version]] as [String: Any] : ["version": version]
+                return AgentBridge.forward(tool, args, path: path)
+            }.value
+        }
+
+        let opened = await send(AgentTools.requestPrint, version: previous.id)
+        XCTAssertFalse(opened.isError, opened.text)
+        let oldRequest = try XCTUnwrap(control.sendRequest)
+        XCTAssertEqual(router.sheet, .sendToPrinter(oldRequest))
+        let blocked = await send(AgentTools.cleanup, version: previous.id)
+        XCTAssertTrue(blocked.isError)
+        XCTAssertTrue(prompts.isEmpty)
+
+        let mismatch = await send(AgentTools.closePrintDialog, version: next.id)
+        XCTAssertTrue(mismatch.isError)
+        XCTAssertEqual(router.sheet, .sendToPrinter(oldRequest))
+        let closed = await send(AgentTools.closePrintDialog, version: previous.id)
+        XCTAssertFalse(closed.isError, closed.text)
+        XCTAssertNil(router.sheet)
+        XCTAssertNil(control.sendRequest)
+        XCTAssertNil(control.plates)
+        XCTAssertTrue(prompts.isEmpty)
+
+        let denied = await send(AgentTools.cleanup, version: previous.id)
+        XCTAssertTrue(denied.isError)
+        XCTAssertEqual(prompts, [false, true])
+        XCTAssertEqual(Set(app.versions.map(\.id)), [previous.id, next.id])
+        XCTAssertTrue(app.data.cleanups.isEmpty)
+
+        let reopened = await send(AgentTools.requestPrint, version: next.id)
+        XCTAssertFalse(reopened.isError, reopened.text)
+        control.cancelSend(presentationID: oldRequest.presentationID)
+        XCTAssertEqual(control.sendRequest?.version.id, next.id)
+        XCTAssertEqual(router.sheet, .sendToPrinter(try XCTUnwrap(control.sendRequest)))
+        XCTAssertTrue(channel.uploads.isEmpty)
+        XCTAssertTrue(channel.commands.isEmpty)
+    }
+
+    func testClosePrintDialogRefusesActivePrintAndOtherSheets() async throws {
+        try await test.startArchive()
+        let version = try await importFixture()
+        let channel = FakeChannel()
+        app.channel = channel
+        app.monitor = Fixture.monitor("IDLE")
+        let opened = await commands.call(AgentTools.requestPrint, ["version": version.id])
+        XCTAssertFalse(opened.isError, opened.text)
+
+        app.monitor = Fixture.monitor("RUNNING")
+        let active = await commands.call(AgentTools.closePrintDialog, ["version": version.id])
+        XCTAssertTrue(active.isError)
+        XCTAssertEqual(control.sendRequest?.version.id, version.id)
+        XCTAssertEqual(coordinator.dismissals, 0)
+
+        app.monitor = Fixture.monitor("IDLE")
+        coordinator.show(.sheet(.importVersion))
+        let replaced = await commands.call(AgentTools.closePrintDialog, ["version": version.id])
+        XCTAssertTrue(replaced.isError)
+        XCTAssertTrue(coordinator.isPresenting(.sheet(.importVersion)))
+        XCTAssertEqual(coordinator.dismissals, 0)
+        XCTAssertTrue(channel.commands.isEmpty)
+    }
+
     /// PD-06: temizlenen sürümün Yazdır sayfası kapanır; yeni sürüm için sayfa açılabilir.
     func testCleanupClosesTheDeletedVersionsPrintSheetSoANewOneCanOpen() async throws {
         try await test.startArchive()

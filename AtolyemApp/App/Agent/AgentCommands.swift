@@ -58,6 +58,7 @@ import AtolyemKit
             case AgentTools.prepareRun: return try await encode(prepare(arguments))
             case AgentTools.importVersion: return try await encode(importVersion(arguments))
             case AgentTools.requestPrint: return try await encode(requestPrint(arguments))
+            case AgentTools.closePrintDialog: return try encode(closePrintDialog(arguments))
             case AgentTools.previewPlates: return try await AgentPreviews(app: app).plates(arguments)
             case AgentTools.previewToolpath: return try await AgentPreviews(app: app).toolpath(arguments)
             default: return .failure("Bilinmeyen araç: " + name)
@@ -254,6 +255,14 @@ import AtolyemKit
         await control.requestSend(version)
         guard control.sendRequest?.version.id == id else { throw ArchiveError(app.feedback.error ?? "Yazdır sayfası açılamadı.") }
         return AgentResult.Notice(message: "Yazdır sayfası açıldı. Tabla ve makara teyidi ile gönderim kullanıcıda; sonucu `status` gösterir.")
+    }
+
+    private func closePrintDialog(_ arguments: [String: Any]) throws -> AgentResult.Notice {
+        guard let version = arguments["version"] as? String, !version.isEmpty else {
+            throw ArchiveError("Açık Yazdır sayfasının sürüm kimliği gerekli.")
+        }
+        try control.closePendingSend(versionID: version)
+        return AgentResult.Notice(message: "Yazdır sayfası kapatıldı.")
     }
 
     // MARK: - Yardımcılar

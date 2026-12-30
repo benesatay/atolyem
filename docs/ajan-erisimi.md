@@ -102,5 +102,8 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
   ayrıca açık izin verirse ve güvenlik denetimi izin veriyorsa açabilir. Denetim engellerse başka yoldan denemez.
   Baskıyı yalnız kullanıcı Atölyem'in Yazdır sayfasından başlatır. Studio'nun Yazdır düğmesi kullanılmaz.
   Gönderimde Atölyem arşivdeki dosyanın kayıtlı özetini doğrular. Studio'da açık dosyaya bakmaz.
+- `close_print_dialog`, `status.printDialog.version` ile eşleşen açık Yazdır sayfasını Vazgeç işlemiyle kapatır.
+  Ajan erişimi yeterlidir. Gönderim başlamışsa veya yazıcıda etkin baskı varsa istek reddedilir.
+  Temizlik ayrıca çağrılır ve iki kullanıcı onayı ister (PD-05).
 - `preview_plates` plakaların Studio görüntüsünü, `preview_toolpath` plakanın katman önizlemesini görsel olarak döner; `request_print`'ten önce
   gönderilecek plakaya bunlarla bakılabilir (memory bank *Plaka önizlemesi*).

@@ -11,6 +11,11 @@ import AtolyemKit
 
     var isPresenting: Bool { sheet != nil }
 
+    func isPresenting(_ route: AppRoute) -> Bool {
+        guard case .sheet(let expected) = route else { return false }
+        return sheet == expected
+    }
+
     // İş kuralı: docs/memory-bank/filament-feedback.md (FB-02, FB-03).
     func show(_ route: AppRoute) {
         switch route {

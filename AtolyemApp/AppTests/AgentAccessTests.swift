@@ -14,6 +14,8 @@ import XCTest
                          request("print_history", ["path": "sample"]), request("print_history", ["job": 1]),
                          request("cleanup", ["approved": true]), request("request_print"),
                          request("request_print", ["version": "sample", "confirm": true]),
+                         request("close_print_dialog"), request("close_print_dialog", ["version": 1]),
+                         request("close_print_dialog", ["version": "sample", "confirm": true]),
                          request("start_print"), request("pause_print"), request("stop_print")] {
             let allowed = await access.allow(data, active: { true }) { _, _, _ in XCTFail(); return true }
             XCTAssertFalse(allowed)
@@ -28,7 +30,8 @@ import XCTest
                          request("open_screen", ["screen": "versions"]), request("open_screen", ["screen": "filaments"]),
                          request("preview_plates", ["version": "sample"]),
                          request("preview_toolpath", ["version": "sample", "plate": 1]),
-                         request("request_print", ["version": "sample"])] {
+                         request("request_print", ["version": "sample"]),
+                         request("close_print_dialog", ["version": "sample"])] {
             for enabled in [true, false] {
                 let allowed = await access.allow(data, active: { enabled }) { _, _, _ in XCTFail(); return false }
                 XCTAssertEqual(allowed, enabled)

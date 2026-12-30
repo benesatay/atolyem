@@ -11,6 +11,7 @@ import AtolyemKit
         /// İş ekranında tablanın satırından istenen yeniden baskı; yoksa iş kendiliğinden seçilir, soru sorulmaz.
         let reprint: Reprint?
         var id: String { version.id }
+        let presentationID = UUID()
     }
 
     /// Bir işin tablasını o işte yeniden basmak (`BuildIntent.build`).
@@ -121,6 +122,7 @@ import AtolyemKit
     /// Gönderim başarısızsa onay sayfasında gösterilir; sayfa açık kalır.
     @Published private(set) var sendFailure: String?
     @Published private(set) var working = false
+    private var sendStarted = false
     @Published private(set) var changingLight = false
     @Published private(set) var confirmingStop = false
     private var subscriptions: [AnyCancellable] = []
@@ -187,6 +189,7 @@ import AtolyemKit
         plate = slicePlate ?? first.number
         sendFailure = nil
         let request = SendRequest(version: version, plates: plates, reprint: reprint.map { .init(buildID: $0.buildID, plateTitle: $0.plateTitle, slicePlate: slicePlate) })
+        sendStarted = false
         sendRequest = request
         self.plates = SendPlatesViewModel(version: version, plate: plate, app: app)
         coordinator?.show(.sheet(.sendToPrinter(request)))
@@ -209,13 +212,26 @@ import AtolyemKit
         show(error: Self.deletedVersionText)
     }
 
+    // İş kuralı: docs/memory-bank/print-delivery.md (PD-05).
+    func closePendingSend(versionID: String) throws {
+        guard let request = sendRequest, request.version.id == versionID,
+              coordinator?.isPresenting(.sheet(.sendToPrinter(request))) == true else {
+            throw ArchiveError("Bu sürümün Yazdır sayfası açık değil.")
+        }
+        guard !working, !sendStarted, !JobState.stoppable.contains(state ?? "") else {
+            throw ArchiveError("Gönderim başlamış veya yazıcıda etkin bir işlem var; Yazdır sayfası kapatılmadı.")
+        }
+        cancelSend(presentationID: request.presentationID)
+    }
+
     /// Sheet kapanınca da çağrılır; gönderim sürerken sheet kapanmaz.
-    func cancelSend() {
-        guard !working, sendRequest != nil else { return }
+    func cancelSend(presentationID: UUID? = nil) {
+        guard !working, let request = sendRequest,
+              presentationID == nil || presentationID == request.presentationID else { return }
         sendRequest = nil
         plates = nil
         sendFailure = nil
-        coordinator?.dismiss()
+        if coordinator?.isPresenting(.sheet(.sendToPrinter(request))) == true { coordinator?.dismiss() }
     }
 
     /// Özeti yeniden doğrular, gönderimi makaraları ayrılmış `sent` kaydı olarak kayıtlara yazar, dosyayı yükler ve `project_file`
@@ -236,6 +252,7 @@ import AtolyemKit
         let inventory = app.filaments, jobs = app.data.jobs, builds = app.data.builds
         // İş kuralı: docs/memory-bank/print-builds.md (PB-01), kit reposunda.
         let intent: BuildIntent = request.reprint.map { .build($0.buildID) } ?? .automatic
+        sendStarted = true
         working = true
         defer { working = false; sendPhase = ""; transfer = nil }
         sendFailure = nil

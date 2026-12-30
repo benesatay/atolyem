@@ -6,6 +6,7 @@ import Foundation
     associatedtype Route
     /// Açık bir sheet varken başka bir sunum onun üstüne binmez.
     var isPresenting: Bool { get }
+    func isPresenting(_ route: Route) -> Bool
     func show(_ route: Route)
     func dismiss()
     /// Bağlantıyı sistemin varsayılan uygulamasında açar; açılamadıysa `false`.

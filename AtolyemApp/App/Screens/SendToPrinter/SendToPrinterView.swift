@@ -72,7 +72,7 @@ struct SendToPrinterView: View {
             HStack {
                 if control.working, control.transfer == nil { ProgressView(control.sendPhase).controlSize(.small) }
                 Spacer()
-                Button("Vazgeç") { control.cancelSend() }.disabled(control.working)
+                Button("Vazgeç") { control.cancelSend(presentationID: request.presentationID) }.disabled(control.working)
                 Button("Yazdır") { Task { await control.confirmSend() } }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
@@ -82,7 +82,7 @@ struct SendToPrinterView: View {
         .padding(24)
         .frame(width: 640)
         .interactiveDismissDisabled(control.working)
-        .onDisappear { control.cancelSend() }
+        .onDisappear { control.cancelSend(presentationID: request.presentationID) }
     }
 
     private func duration(_ seconds: Int?) -> String {

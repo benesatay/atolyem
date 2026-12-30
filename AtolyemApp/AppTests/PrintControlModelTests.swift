@@ -258,6 +258,39 @@ final class PrintControlModelTests: XCTestCase {
         XCTAssertTrue(channel.uploads.isEmpty)
     }
 
+    func testAgentCannotCloseDuringTransferOrAfterSendHasStarted() async throws {
+        let version = try await archiveVersion()
+        app.monitor = Fixture.monitor("IDLE")
+        channel.sendError = PrinterError.commandRejected
+        let control = try XCTUnwrap(control)
+        let coordinator = try XCTUnwrap(coordinator)
+        await control.requestSend(version)
+        try await confirmReadiness()
+        channel.onUpload = { [weak control, weak coordinator] in
+            guard let control, let coordinator else { return XCTFail("Testin gönderim akışı kapandı.") }
+            await MainActor.run {
+                XCTAssertTrue(control.working)
+                do {
+                    try control.closePendingSend(versionID: version.id)
+                    XCTFail("Etkin aktarımda Yazdır sayfası kapanmamalı.")
+                } catch {
+                    XCTAssertEqual(control.sendRequest?.version.id, version.id)
+                    XCTAssertEqual(coordinator.dismissals, 0)
+                }
+            }
+        }
+
+        await control.confirmSend()
+        XCTAssertEqual(channel.uploads.count, 1)
+        XCTAssertFalse(control.working)
+        XCTAssertNotNil(control.sendFailure)
+        XCTAssertThrowsError(try control.closePendingSend(versionID: version.id))
+        XCTAssertEqual(coordinator.dismissals, 0)
+        control.cancelSend()
+        XCTAssertNil(control.sendRequest)
+        XCTAssertEqual(coordinator.dismissals, 1)
+    }
+
     func testFailedUploadKeepsSheetOpenAndClearsSendRecord() async throws {
         let version = try await archiveVersion()
         app.monitor = Fixture.monitor("FINISH")

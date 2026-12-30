@@ -19,6 +19,7 @@ enum AgentTools {
     static let prepareRun = "prepare_run"
     static let importVersion = "import_version"
     static let requestPrint = "request_print"
+    static let closePrintDialog = "close_print_dialog"
     static let previewPlates = "preview_plates"
     static let previewToolpath = "preview_toolpath"
 
@@ -93,6 +94,8 @@ enum AgentTools {
                  required: ["version", "plate"]),
             tool(requestPrint, "Sürüm için Yazdır sayfasını açar. Tabla ve makara teyidi ile gönderim kullanıcıdadır; ajan baskı başlatamaz. Sonucu `status` gösterir.",
                  ["version": string("Sürüm kimliği")], required: ["version"]),
+            tool(closePrintDialog, "Gönderimi başlamamış Yazdır sayfasını kapatır. `status.printDialog.version` ile eşleşen sürümü verin.",
+                 ["version": string("Açık Yazdır sayfasındaki sürüm kimliği")], required: ["version"]),
         ]
     }
 

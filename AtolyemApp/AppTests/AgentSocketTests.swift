@@ -108,7 +108,7 @@ import XCTest
         let list = try XCTUnwrap(AgentMCP.respond(to: ["jsonrpc": "2.0", "id": 2, "method": "tools/list"]) { _, _ in .failure("") })
         let tools = try XCTUnwrap((list["result"] as? [String: Any])?["tools"] as? [[String: Any]])
         XCTAssertEqual(tools.compactMap { $0["name"] as? String },
-                       ["open_screen", "search_projects", "status", "print_history", "list_projects", "list_versions", "cleanup", "list_filaments", "add_filament", "update_filament", "prepare_inspect", "prepare_run", "import_version", "preview_plates", "preview_toolpath", "request_print"])
+                       ["open_screen", "search_projects", "status", "print_history", "list_projects", "list_versions", "cleanup", "list_filaments", "add_filament", "update_filament", "prepare_inspect", "prepare_run", "import_version", "preview_plates", "preview_toolpath", "request_print", "close_print_dialog"])
 
         XCTAssertNil(AgentMCP.respond(to: ["jsonrpc": "2.0", "method": "notifications/initialized"]) { _, _ in .failure("") })
         let unknown = try XCTUnwrap(AgentMCP.respond(to: ["jsonrpc": "2.0", "id": 3, "method": "resources/list"]) { _, _ in .failure("") })

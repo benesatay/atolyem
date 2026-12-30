@@ -149,3 +149,12 @@ struct PreparationService: Sendable {
         return Set(json.keys)
     }
 }
+
+extension StudioOverrides {
+    func validateForPreparation() throws {
+        try validateValues()
+        guard !heightRanges.contains(where: { $0.values["support_interface_spacing"] != nil }) else {
+            throw ArchiveError("Bambu Studio support_interface_spacing ayarını yükseklik aralığında uygulamıyor.")
+        }
+    }
+}

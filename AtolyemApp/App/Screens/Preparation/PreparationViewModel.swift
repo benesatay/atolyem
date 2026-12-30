@@ -97,7 +97,31 @@ import AtolyemKit
             failure = missing.message
         } catch { failure = ArchiveError.describe(error) }
     }
-    func prepare() async {
+    private(set) var supportInterface: [SupportInterfaceMeasurement]?
+
+    func withTrial<Result>(_ run: (PreparationViewModel) async throws -> Result) async throws -> Result {
+        guard !working, let source else { throw ArchiveError(Feedback.busyText) }
+        working = true
+        defer { working = false }
+        let directory = source.directory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trial = PreparationViewModel(app: app, control: control, serviceFactory: serviceFactory, slicer: slicer)
+        trial.source = PreparedSource(directory: directory, source: source.source, fileName: source.fileName,
+                                      slots: source.slots, plates: source.plates, objects: source.objects,
+                                      sha256: source.sha256, info: source.info, settings: source.settings)
+        trial.service = service
+        trial.sourceArchiveRoot = sourceArchiveRoot
+        trial.inventory = inventory
+        trial.profileOptions = profileOptions
+        trial.profileIDs = profileIDs
+        trial.link = link
+        trial.profileID = profileID
+        trial.settings = source.settings
+        return try await run(trial)
+    }
+
+    func prepare(dryRun: Bool = false, supportSplitZ: Float? = nil) async {
         guard !working, let source, let service, let archiveRoot = sourceArchiveRoot else { return }
         working = true; failure = nil
         defer { working = false }
@@ -109,7 +133,7 @@ import AtolyemKit
             let assignments = source.slots.map { MaterialAssignment(slot: $0.id, filamentID: selected[$0.id] ?? "", profileName: profiles[$0.id] ?? "") }
             let changed = !settings.changes(from: source.settings).isEmpty || !overrides.isEmpty
             try settings.validate()
-            try overrides.validateValues()
+            try overrides.validateForPreparation()
             if let plate, !plateNumbers.contains(plate) { throw ArchiveError("Kaynakta Plaka \(plate) yok.") }
             let modelLink = self.modelLink.trimmingCharacters(in: .whitespacesAndNewlines)
             if !modelLink.isEmpty {
@@ -129,6 +153,20 @@ import AtolyemKit
             let target = newProject?.id ?? project
             let output = try await service.prepare(source, recipe: recipe, inventory: inventory, slicer: slicer)
             let path = output.path, variant = variant(plate: plate), versionSource = recipe.isLocal && !modelLink.isEmpty ? modelLink : nil
+            let spools = Dictionary(assignments.compactMap { assignment in inventory.first { $0.id == assignment.filamentID }.map { (assignment.slot, $0) } }) { first, _ in first }
+            let sliced = try await Task.detached { try SlicedFilaments(path: path) }.value
+            let warnings = sliced.findings(assignments: spools).warnings.map(\.message)
+            if dryRun {
+                if let supportSplitZ {
+                    supportInterface = try await Task.detached {
+                        try sliced.plates.map { try SupportInterfaceMeasurement(path: path, plate: $0.number, splitZ: supportSplitZ) }
+                    }.value
+                }
+                guard try await app.archive({ $0.root }) == archiveRoot else { throw ArchiveError("Arşiv değişti; hazırlığı yeniden açın.") }
+                plates = sliced.plates
+                filamentWarnings = warnings
+                return
+            }
             let saved = try await app.archive { store in
                 guard store.root == archiveRoot else { throw ArchiveError("Arşiv değişti; hazırlığı yeniden açın.") }
                 let profileFiles = source.slots.map { source.directory.appendingPathComponent("filament_\($0.id).json") }
@@ -149,12 +187,9 @@ import AtolyemKit
             }
             let version = saved.version
             project = target
-            prepared = version
-            // Her plakanın G-code'u açılıp okunur; ana iş parçacığında yapılmaz.
-            let spools = Dictionary(assignments.compactMap { assignment in inventory.first { $0.id == assignment.filamentID }.map { (assignment.slot, $0) } }) { first, _ in first }
-            let sliced = try await Task.detached { try SlicedFilaments(path: path) }.value
             plates = sliced.plates
-            filamentWarnings = sliced.findings(assignments: spools).warnings.map(\.message)
+            filamentWarnings = warnings
+            prepared = version
             await app.refresh()
         } catch {
             failure = ArchiveError.describe(error)

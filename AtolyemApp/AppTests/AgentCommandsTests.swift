@@ -415,6 +415,167 @@ import XCTest
         XCTAssertEqual((listedRecipe["overrides"] as? [String: Any])?["process"] as? [String: String], ["wall_loops": "3"])
     }
 
+    private func inspectForPreparation() async throws -> (MockPreparationSlicer, [[String: Any]]) {
+        try await test.startArchive()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: root) }
+        try PreparationProfiles.write(root, [("Porima PLA", "PLA"), ("Porima PETG", "PETG")])
+        let pla = try test.addFilament(brand: "Porima", material: "PLA", color: "Siyah", hex: "")
+        let petg = try test.addFilament(brand: "Porima", material: "PETG", color: "Mavi", hex: "")
+        let service = PreparationService(finder: DownloadedModelFinder(directory: root), resolver: FilamentProfileResolver(directories: [root]))
+        let slicer = MockPreparationSlicer(fixture: "single-plate.gcode.3mf")
+        preparation = PreparationViewModel(app: app, control: control, serviceFactory: { service }, slicer: slicer, coordinator: coordinator)
+        commands = AgentCommands(app: app, preparation: preparation, control: control, filaments: filaments, coordinator: coordinator)
+        _ = try object(await commands.call(AgentTools.prepareInspect, ["file": Fixture.file("preparation-plates.3mf")]))
+        let directory = try XCTUnwrap(preparation.source?.directory)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        return (slicer, [["slot": 1, "filament": pla.id], ["slot": 2, "filament": petg.id]])
+    }
+
+    func testPreparationTrialReturnsMeasurementsAndLeavesNoFilesOrSettingsForNormalSave() async throws {
+        let (slicer, assignments) = try await inspectForPreparation()
+        let channel = FakeChannel()
+        app.channel = channel
+        preparation.settings.wallLoops = 6
+        let directory = try XCTUnwrap(preparation.source?.directory)
+        let initialFiles = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+        let projects = try projectFolder("")
+        let initialProjects = try FileManager.default.contentsOfDirectory(atPath: projects).sorted()
+        let trial = try object(await commands.call(AgentTools.prepareRun, [
+            "newProjectTitle": "Destek Denemesi", "assignments": assignments, "plate": 3,
+            "dryRun": true, "supportSplitZ": 64, "settings": ["wallLoops": 7],
+            "overrides": ["process": ["wall_loops": 8]]
+        ]))
+        XCTAssertEqual(Set(trial.keys), ["dryRun", "plates", "filamentWarnings", "supportInterface"])
+        XCTAssertEqual(trial["dryRun"] as? Bool, true)
+        let measurements = try XCTUnwrap(trial["supportInterface"] as? [[String: Any]])
+        XCTAssertEqual(measurements.count, 1)
+        let measurement = try XCTUnwrap(measurements.first)
+        XCTAssertEqual(measurement["plate"] as? Int, 3)
+        XCTAssertEqual(measurement["splitZ"] as? Double, 64)
+        for key in ["below", "atOrAbove"] {
+            let region = try XCTUnwrap(measurement[key] as? [String: Any])
+            XCTAssertEqual(region["segments"] as? Int, 0)
+            XCTAssertEqual((region["sha256"] as? String)?.count, 64)
+        }
+
+        let trialProcesses = await slicer.processes.values
+        let trialProcess = try XCTUnwrap(trialProcesses.first ?? nil)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: trialProcess.deletingLastPathComponent().path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(), initialFiles)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: projects).sorted(), initialProjects)
+        XCTAssertEqual(app.projects.map(\.id), ["test"])
+        XCTAssertTrue(app.versions.isEmpty)
+        XCTAssertNil(preparation.prepared)
+        XCTAssertTrue(preparation.overrides.isEmpty)
+        XCTAssertEqual(preparation.settings.wallLoops, 6)
+
+        let repeated = try object(await commands.call(AgentTools.prepareRun, [
+            "project": "test", "assignments": assignments, "plate": 3, "dryRun": true
+        ]))
+        XCTAssertNil(repeated["supportInterface"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(), initialFiles)
+        let saved = try object(await commands.call(AgentTools.prepareRun, [
+            "project": "test", "assignments": assignments, "plate": 3
+        ]))
+        XCTAssertEqual(Set(saved.keys), ["version", "plates", "filamentWarnings"])
+        let savedVersion = try XCTUnwrap(saved["version"] as? [String: Any])
+        let versionID = try XCTUnwrap(savedVersion["id"] as? String)
+        XCTAssertEqual(app.versions.map(\.id), [versionID])
+        XCTAssertEqual(preparation.prepared?.id, versionID)
+        XCTAssertNil(preparation.prepared?.recipe?.overrides)
+        XCTAssertEqual(preparation.prepared?.recipe?.settings?.wallLoops, 6)
+        let savedProcesses = await slicer.processes.values
+        let savedProcess = try XCTUnwrap(savedProcesses.last ?? nil)
+        let savedSettings = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: savedProcess)) as? [String: Any])
+        XCTAssertEqual(savedSettings["wall_loops"] as? String, "6")
+        XCTAssertEqual((trial["plates"] as? [[String: Any]])?.first?["minutes"] as? Int, 230)
+        XCTAssertEqual((saved["plates"] as? [[String: Any]])?.first?["minutes"] as? Int, 230)
+        XCTAssertEqual(trial["filamentWarnings"] as? [String], saved["filamentWarnings"] as? [String])
+        let calls = await slicer.plates.values
+        XCTAssertEqual(calls, [3, 3, 3])
+        XCTAssertTrue(channel.uploads.isEmpty)
+        XCTAssertTrue(channel.commands.isEmpty)
+    }
+
+    func testSupportInterfaceMeasurementSeparatesTheBoundaryAndTracksOnlyChangedRegion() {
+        let supportInterface = Toolpath.Feature.supportInterface.rawValue
+        let start = Toolpath.Point(x: 9000, y: 9000, width: 40, feature: supportInterface | Toolpath.Point.startFlag)
+        let end = Toolpath.Point(x: 9100, y: 9000, width: 40, feature: supportInterface)
+        let next = Toolpath.Point(x: 9100, y: 9100, width: 40, feature: supportInterface)
+        let wall = Toolpath.Point(x: 9000, y: 9100, width: 40, feature: Toolpath.Feature.outerWall.rawValue)
+        var points = [start, end, wall, start, end, next, start, end, next, start, end]
+        let layers: [Toolpath.Layer] = [
+            .init(z: 63, height: 0.2, points: 0..<3),
+            .init(z: 64, height: 0.2, points: 3..<6),
+            .init(z: 65, height: 0.2, points: 6..<11)
+        ]
+        let original = Toolpath(points: points, layers: layers, features: [.supportInterface, .outerWall])
+        let baseline = SupportInterfaceMeasurement(plate: 1, splitZ: 64, toolpath: original)
+        XCTAssertEqual(baseline.below.segments, 1)
+        XCTAssertEqual(baseline.below.minZ, 63)
+        XCTAssertEqual(baseline.below.maxZ, 63)
+        XCTAssertEqual(baseline.atOrAbove.segments, 5)
+        XCTAssertEqual(baseline.atOrAbove.minZ, 64)
+        XCTAssertEqual(baseline.atOrAbove.maxZ, 65)
+
+        points[1].x += 1
+        let revised = Toolpath(points: points, layers: layers, features: original.features)
+        let measured = SupportInterfaceMeasurement(plate: 1, splitZ: 64, toolpath: revised)
+        XCTAssertEqual(measured.below.segments, baseline.below.segments)
+        XCTAssertNotEqual(measured.below.sha256, baseline.below.sha256)
+        XCTAssertEqual(measured.atOrAbove.sha256, baseline.atOrAbove.sha256)
+    }
+
+    func testPreparationTrialRejectsInvalidDryRunOrSplitBeforeSlicing() async throws {
+        let (slicer, assignments) = try await inspectForPreparation()
+        let arguments: [String: Any] = ["project": "test", "assignments": assignments, "plate": 3]
+        let invalidFlags: [Any] = [1, "true", NSNull()]
+        for value in invalidFlags {
+            let reply = await commands.call(AgentTools.prepareRun, arguments.merging(["dryRun": value]) { $1 })
+            XCTAssertEqual(reply, .failure("dryRun yalnız true veya false olabilir."))
+        }
+        let invalidSplits: [[String: Any]] = [
+            ["supportSplitZ": 64], ["dryRun": false, "supportSplitZ": 64],
+            ["dryRun": true, "supportSplitZ": true], ["dryRun": true, "supportSplitZ": "64"],
+            ["dryRun": true, "supportSplitZ": 0], ["dryRun": true, "supportSplitZ": -1]
+        ]
+        for invalid in invalidSplits {
+            let reply = await commands.call(AgentTools.prepareRun, arguments.merging(invalid) { $1 })
+            XCTAssertEqual(reply, .failure("supportSplitZ yalnız denemede pozitif bir yükseklik olabilir."))
+        }
+        let calls = await slicer.plates.values
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertTrue(app.versions.isEmpty)
+    }
+
+    func testPreparationRejectsUnsupportedRegionalOverridesAndCanRetryWithoutThem() async throws {
+        let (slicer, assignments) = try await inspectForPreparation()
+        let arguments: [String: Any] = ["project": "test", "assignments": assignments, "plate": 3]
+        let ranges: [[String: Any]] = [["object": 1, "minZ": 0, "maxZ": 64, "values": ["support_interface_spacing": 0.12]]]
+        let modifiers = await commands.call(AgentTools.prepareRun, arguments.merging([
+            "dryRun": true, "overrides": ["modifiers": ranges]
+        ]) { $1 })
+        XCTAssertEqual(modifiers, .failure("`overrides.modifiers` desteklenmiyor."))
+        for dryRun in [true, false] {
+            let reply = await commands.call(AgentTools.prepareRun, arguments.merging([
+                "dryRun": dryRun, "overrides": ["heightRanges": ranges]
+            ]) { $1 })
+            XCTAssertTrue(reply.isError, reply.text)
+            XCTAssertTrue(reply.text.contains("support_interface_spacing"), reply.text)
+            XCTAssertTrue(reply.text.contains("yükseklik aralığında"), reply.text)
+        }
+        let rejectedCalls = await slicer.plates.values
+        XCTAssertTrue(rejectedCalls.isEmpty)
+        XCTAssertTrue(app.versions.isEmpty)
+
+        let saved = try object(await commands.call(AgentTools.prepareRun, arguments))
+        XCTAssertNotNil(saved["version"])
+        XCTAssertEqual(app.versions.count, 1)
+        XCTAssertNil(preparation.prepared?.recipe?.overrides)
+    }
+
     func testSeamSettingsAreInTheToolSchema() async throws {
         try await test.startArchive()
         let run = AgentTools.definitions.first { $0["name"] as? String == AgentTools.prepareRun }

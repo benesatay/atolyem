@@ -65,8 +65,17 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
   proje `cleanup` ile silinir.
 - `prepare_run`'dan ya da dışarıda dilimlenip `import_version` ile eklenen sürümden önce `model-uyarlama` skill'inin
   *Baskı öncesi inceleme*'si yapılır ve raporlanır.
-- `prepare_run` `overrides` her Studio ayarını anahtar adıyla alır (kit `StudioOverrides`); form ayarlarının (`settings`) üstüne yazılır
-  ve reçetede kalır. Katmanlar Studio'nun okuduğu yerdir (2026-11-22, Studio CLI ile G-code'dan ölçüldü):
+- `prepare_run` için `dryRun: true`, incelenmiş kaynakla geçici bir dilim üretir. Proje hedefi, makara, profil ve ayar denetimleri
+  normal hazırlıkla aynıdır. Plaka özetleri ve makara uyarıları döner. Yanıtta `dryRun` true olur ve `version` alanı bulunmaz.
+  Deneme geçici dosyalarıyla birlikte kapanır, proje veya sürüm oluşturmaz. Aynı incelemeden tekrar denenebilir.
+  Her deneme incelenen kaynağın ayarlarından başlar. Karşılaştırılan her çağrıda hedefi, makara atamalarını ve denenecek ayarları yeniden ver.
+  - İsteğe bağlı `supportSplitZ` (mm) yalnız denemede kullanılır. `supportInterface` her plaka için sınırın altındaki (`below`) ve
+    sınır dahil üstündeki (`atOrAbove`) destek arayüzü yolunu özetler. Her bölgede segment sayısı, varsa en düşük ve en yüksek
+    baskı yüksekliği ve ölçülen yolun SHA-256 özeti döner. Yaylar doğrusal parçalara bölünerek sayılır. Özet yalnız yol
+    geometrisini kapsar. Aynı bölgeyi karşılaştırmak için aynı sınırı kullan.
+- `prepare_run` `overrides` desteklenen Studio ayarlarını anahtar adıyla alır (kit `StudioOverrides`). Bu değerler form
+  ayarlarının (`settings`) üstüne yazılır ve kayıt yapılırsa reçetede kalır. Normal hazırlık, çağrıda belirtilmeyen form ayarlarını
+  korur. Studio'nun ayarları okuduğu katmanlar 2026-11-22'de CLI ile G-code'dan ölçüldü.
   - `process` → `process.json` (`--load-settings`). Studio verilen işlem profilini bütünüyle kullanır; kaynağın
     `different_settings_to_system` listesi korunmaz, girdinin `project_settings.config`'ini elle düzenlemek bu yolda gereksizdir.
     Studio CLI bu profili sistem profili sayar ve çıktının listesine yalnız kendi değiştirdiğini yazar; listelenmeyen ayar
@@ -79,6 +88,8 @@ Ajan (MCP) araçlarına, soket/köprüye ya da baskı hazırlama akışına doku
     Nesne kimlikleri `prepare_inspect` `objects`'tedir. G-code başlığındaki ayar dökümü nesne değerini değil genel değeri gösterir.
   - `heightRanges` → `Metadata/layer_config_ranges.xml`; Studio nesneyi `3D/3dmodel.model` `<build>` sırasıyla tanır ve aralıkta
     `layer_height` yoksa çöker, eksikse nesnenin katmanı yazılır.
+    Studio 02.09.02.65, `support_interface_spacing` değerini bu aralıkta uygulamadığı için Atölyem bu isteği reddeder.
+  - Bu dört katman dışında kalan `overrides` alanları reddedilir. Buna `modifier` ve `modifiers` dahildir.
   - G-code, betik (`post_process`), profil kimliği ve yuva (`extruder`) anahtarları reddedilir; anahtar yanlış katmandaysa doğru katman söylenir.
   - Kaynakta katmana eklenmiş serbest G-code varsa inceleme reddedilir; yalnız yazıcının duraklatması ve renk değişimi kabul edilir,
     yükseklikleri `prepare_inspect` `layerStops`'ta döner ve dilimlenen dosyada bulunmayabilir (kit PD-07).

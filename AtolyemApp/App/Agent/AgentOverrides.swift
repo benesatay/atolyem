@@ -7,6 +7,10 @@ enum AgentOverrides {
     /// `object` ile verilen `plate`'ten gelenin üstüne yazılır.
     static func parse(_ value: Any, objects: [SourceObject]) throws -> StudioOverrides {
         guard let value = value as? [String: Any] else { throw ArchiveError("`overrides` bir nesne olmalı.") }
+        let supported: Set<String> = ["process", "filament", "objects", "heightRanges"]
+        if let unknown = Set(value.keys).subtracting(supported).sorted().first {
+            throw ArchiveError("`overrides.\(unknown)` desteklenmiyor.")
+        }
         var result = StudioOverrides()
         if let process = value["process"] { result.process = try values(process, "overrides.process") }
         for entry in try list(value["filament"], "overrides.filament") {
@@ -33,8 +37,27 @@ enum AgentOverrides {
             }
             result.heightRanges.append(.init(object: object, minZ: minZ, maxZ: maxZ, values: try values(entry["values"], "overrides.heightRanges")))
         }
-        try result.validateValues()
+        try result.validateForPreparation()
         return result
+    }
+
+    static func sliceSettings(_ values: [String: Any], base: SliceSettings) throws -> SliceSettings {
+        var settings = base
+        if let value = values["layerHeight"] as? Double { settings.layerHeight = value }
+        if let value = values["wallLoops"] as? Int { settings.wallLoops = value }
+        if let value = values["infillPercent"] as? Int { settings.infillPercent = value }
+        if let value = values["support"] as? Bool { settings.support = value }
+        if let value = values["brim"] as? String {
+            guard let brim = SliceSettings.Brim(rawValue: value) else { throw ArchiveError("Geçersiz kenar (brim) değeri: " + value) }
+            settings.brim = brim
+        }
+        if let value = values["seamSlope"] as? String {
+            guard let slope = SliceSettings.SeamSlope(rawValue: value) else { throw ArchiveError("Geçersiz dikiş eğimi değeri: " + value) }
+            settings.seamSlope = slope
+        }
+        if let value = values["avoidCrossingWalls"] as? Bool { settings.avoidCrossingWalls = value }
+        try settings.validate()
+        return settings
     }
 
     private static func list(_ value: Any?, _ name: String) throws -> [[String: Any]] {

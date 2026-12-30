@@ -189,10 +189,12 @@ enum AgentResult {
     }
 
     struct Prepared: Encodable {
-        let version: Version
+        let version: Version?
         let plates: [Plate]
         /// Dosyanın makaralara göre uyarıları; engeller hazırlığı durdurur.
         let filamentWarnings: [String]
+        var dryRun: Bool?
+        var supportInterface: [SupportInterfaceMeasurement]?
     }
 
     struct Imported: Encodable {

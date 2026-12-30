@@ -158,6 +158,19 @@ import AtolyemKit
         }
         guard !preparation.working else { throw ArchiveError(Feedback.busyText) }
         guard preparation.prepared == nil else { throw ArchiveError("Bu inceleme zaten arşivlendi; yeni hazırlık için `prepare_inspect`'i yeniden çağırın.") }
+        let mode = try AgentPreparationMode(arguments)
+        if mode.dryRun {
+            return try await preparation.withTrial { trial in
+                try await run(arguments, source: source, preparation: trial, mode: mode)
+            }
+        }
+        return try await run(arguments, source: source, preparation: preparation, mode: mode)
+    }
+
+    private func run(_ arguments: [String: Any], source: PreparedSource, preparation: PreparationViewModel,
+                     mode: AgentPreparationMode) async throws -> AgentResult.Prepared {
+        let overrides = try arguments["overrides"].map { try AgentOverrides.parse($0, objects: source.objects) }
+        let settings = try (arguments["settings"] as? [String: Any]).map { try AgentOverrides.sliceSettings($0, base: preparation.settings) }
         switch try target(arguments) {
         case .existing(let id): preparation.project = id
         case .new(let id, let title): preparation.project = ""; preparation.projectID = id; preparation.title = title
@@ -176,18 +189,22 @@ import AtolyemKit
                 preparation.profiles[slot.id] = profile
             }
         }
-        preparation.plate = try plate(arguments)
+        preparation.plate = try plate(arguments, preparation: preparation)
         preparation.modelLink = arguments["modelLink"] as? String ?? ""
         preparation.variantName = arguments["variant"] as? String ?? ""
-        if let settings = arguments["settings"] as? [String: Any] { try apply(settings) }
-        if let overrides = arguments["overrides"] { preparation.overrides = try AgentOverrides.parse(overrides, objects: source.objects) }
-        await preparation.prepare()
+        if let settings { preparation.settings = settings }
+        if let overrides { preparation.overrides = overrides }
+        await preparation.prepare(dryRun: mode.dryRun, supportSplitZ: mode.supportSplitZ)
         if let failure = preparation.failure { throw ArchiveError(failure) }
+        if mode.dryRun {
+            return AgentResult.Prepared(version: nil, plates: preparation.plates.map(AgentResult.Plate.init),
+                                        filamentWarnings: preparation.filamentWarnings, dryRun: true, supportInterface: preparation.supportInterface)
+        }
         guard let version = preparation.prepared else { throw ArchiveError("Sürüm arşivlenemedi.") }
         return AgentResult.Prepared(version: AgentResult.Version(version), plates: preparation.plates.map(AgentResult.Plate.init), filamentWarnings: preparation.filamentWarnings)
     }
 
-    private func plate(_ arguments: [String: Any]) throws -> Int? {
+    private func plate(_ arguments: [String: Any], preparation: PreparationViewModel) throws -> Int? {
         let number = arguments["plate"] as? Int, name = arguments["plateName"] as? String
         guard number == nil || name == nil else { throw ArchiveError("`plate` ya da `plateName`'den yalnız biri verilir.") }
         if let number {
@@ -197,25 +214,6 @@ import AtolyemKit
         guard let name else { return nil }
         guard let found = preparation.plateNumber(named: name) else { throw ArchiveError("Adı \(name) olan tek bir plaka yok.") }
         return found
-    }
-
-    private func apply(_ values: [String: Any]) throws {
-        var settings = preparation.settings
-        if let value = values["layerHeight"] as? Double { settings.layerHeight = value }
-        if let value = values["wallLoops"] as? Int { settings.wallLoops = value }
-        if let value = values["infillPercent"] as? Int { settings.infillPercent = value }
-        if let value = values["support"] as? Bool { settings.support = value }
-        if let value = values["brim"] as? String {
-            guard let brim = SliceSettings.Brim(rawValue: value) else { throw ArchiveError("Geçersiz kenar (brim) değeri: " + value) }
-            settings.brim = brim
-        }
-        if let value = values["seamSlope"] as? String {
-            guard let slope = SliceSettings.SeamSlope(rawValue: value) else { throw ArchiveError("Geçersiz dikiş eğimi değeri: " + value) }
-            settings.seamSlope = slope
-        }
-        if let value = values["avoidCrossingWalls"] as? Bool { settings.avoidCrossingWalls = value }
-        try settings.validate()
-        preparation.settings = settings
     }
 
     // MARK: - Dosya ekleme

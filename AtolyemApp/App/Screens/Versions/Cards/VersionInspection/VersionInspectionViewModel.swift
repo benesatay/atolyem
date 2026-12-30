@@ -34,12 +34,12 @@ import simd
                 return color + SIMD4<Float>(lift, lift, lift, 0)
             }
             scene = ModelPlateScene(id: source.id, plate: source.plate, bed: .zero, parts: source.parts,
-                                    colors: colors, minimum: low, maximum: high)
+                                    colors: colors, minimum: low, maximum: high, modelSize: source.modelSize)
         }
 
-        var dimensions: String {
-            let size = scene.maximum - scene.minimum
-            return [size.x, size.y, size.z].map { Self.decimal(Double($0)) }.joined(separator: " × ") + " mm"
+        var comparisonDimensions: [String]? {
+            guard let size = scene.modelSize else { return nil }
+            return [size.x, size.y, size.z].map { Self.decimal(Double($0)) }
         }
 
         var mesh: String {
@@ -50,10 +50,10 @@ import simd
             let sum = scene.minimum + scene.maximum
             let parts = scene.parts.map { part in
                 let vertices = part.vertices.map { SIMD3($0.x, sum.y - $0.y, sum.z - $0.z) }
-                return ModelScene.Part(name: part.name, slot: part.slot, vertices: vertices, indices: part.indices)
+                return ModelScene.Part(name: part.name, slot: part.slot, vertices: vertices, indices: part.indices, isModelVolume: part.isModelVolume)
             }
             return ModelPlateScene(id: -scene.id, plate: scene.plate, bed: .zero, parts: parts, colors: scene.colors,
-                                   minimum: scene.minimum, maximum: scene.maximum)
+                                   minimum: scene.minimum, maximum: scene.maximum, modelSize: scene.modelSize)
         }
 
         private static func decimal(_ number: Double) -> String {
@@ -149,7 +149,9 @@ import simd
                 result.append("Süre " + sign + Self.duration(abs(time - previous)))
             }
             if let now = geometry, let before = other.geometry {
-                result.append(now.dimensions == before.dimensions ? "Dış ölçüler aynı (0,01 mm)" : "Dış ölçüler farklı")
+                if let currentSize = now.comparisonDimensions, let previousSize = before.comparisonDimensions {
+                    result.append(currentSize == previousSize ? "Dış ölçüler aynı (0,01 mm)" : "Dış ölçüler farklı")
+                }
                 let delta = ((now.area - before.area) * 100).rounded() / 100
                 let area = delta.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "tr_TR")))
                 if delta != 0 { result.append("Yüzey " + (delta > 0 ? "+" : "") + area + " mm²") }

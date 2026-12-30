@@ -54,6 +54,7 @@ import AtolyemKit
         await model.load()
         XCTAssertEqual(model.current?.version.id, version.id)
         XCTAssertTrue(model.canShowLayers)
+        XCTAssertNil(model.displayedScene?.dimensionText)
         XCTAssertFalse(row.canPrint)
         row.requestDelete()
         XCTAssertEqual(list.deleting?.id, version.id)

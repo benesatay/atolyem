@@ -123,8 +123,10 @@ struct VersionInspection: View {
         if let scene {
             ModelMetalView(scene: scene).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 10))
                 .accessibilityLabel("3B model, \(details.version.label)")
+            if let dimensions = scene.dimensionText {
+                Text(dimensions).bold().monospacedDigit().textSelection(.enabled)
+            }
             if let geometry = details.geometry {
-                Text(geometry.dimensions).bold()
                 Text(geometry.mesh).font(.caption).foregroundStyle(.secondary)
             }
         } else if details.geometry != nil {

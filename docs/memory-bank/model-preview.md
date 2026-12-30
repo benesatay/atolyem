@@ -13,6 +13,10 @@ bölümündedir (`ThreeMF.modelScene`).
   seçilir (`PlatesViewModel.modelPlates`).
 - Varsayılan görünüm Modeldir; "Katmanlar" seçilince dilimlenmiş G-code okunur (`PlatesViewModel.setMode`). G-code büyük
   olduğu için katmanlar istenmeden okunmaz.
+- Sürümler'de seçili sürümün Model önizlemesinde ve ayrı plaka önizlemesinde en (X), derinlik (Y) ve yükseklik (Z) milimetre olarak
+  gösterilir. Ölçüler ölçeklenmiş ve yerleştirilmiş model parçalarının ortak dış sınırından gelir. Tabla, G-code ve yardımcı
+  hacimler ölçüye katılmaz. Model geometrisi yoksa satır gösterilmez (`ModelPlateScene.dimensionText`,
+  `ModelPreviewViewModelTests.testDimensionsFollowTheSelectedPlateAndExcludeSupportVolumes`).
 - Proje dosyası önce okunur; ağ yoksa (dışarıda dilimlenip `import_version` ile eklenen sürüm) dilimlenmiş dosyadaki ağ
   denenir (`ModelPreviewViewModel.scene`). Ajanın `prepare_run` ya da `import_version` ile eklediği sürüm ek adım olmadan
   görünür: okuma arşivdeki doğrulanmış dosyadan yapılır.

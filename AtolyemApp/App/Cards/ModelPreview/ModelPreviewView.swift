@@ -23,6 +23,11 @@ struct ModelPreviewView: View {
             }
             .frame(height: height)
             .clipShape(RoundedRectangle(cornerRadius: CornerRadius.tile, style: .continuous))
+            if let dimensions = viewModel.scene?.dimensionText {
+                Text(dimensions)
+                    .font(.callout.weight(.medium).monospacedDigit())
+                    .textSelection(.enabled)
+            }
             Text("Sürükle: döndür · ⌥ ya da sağ tuşla sürükle: kaydır · kaydır/kıstır: yakınlaş").font(.caption2).foregroundStyle(.secondary)
         }
         .task(id: viewModel.id) { await viewModel.load() }

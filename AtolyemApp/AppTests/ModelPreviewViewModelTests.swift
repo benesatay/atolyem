@@ -47,6 +47,29 @@ final class ModelPreviewViewModelTests: XCTestCase {
         XCTAssertEqual(model.message, "Bu plakada model yok.")
     }
 
+    func testDimensionsFollowTheSelectedPlateAndExcludeSupportVolumes() async {
+        let model = ModelPreviewViewModel(versionID: "v1") {
+            let part = ModelScene.Part(name: "Model", slot: 1,
+                                       vertices: [[83, 90, 12], [115, 90, 12], [83, 107.125, 18], [200, 180, 100]], indices: [0, 1, 2])
+            let support = ModelScene.Part(name: "Destek", slot: 1, vertices: [[70, 70, 0], [125, 70, 0], [70, 80, 35]],
+                                          indices: [0, 1, 2], isModelVolume: false)
+            return ModelScene(bed: [200, 180], colors: [], plates: [
+                ModelScene.Plate(number: 1, parts: [part, support]),
+                ModelScene.Plate(number: 2, parts: [support]),
+                ModelScene.Plate(number: 3, parts: [Self.solidCube()]),
+            ])
+        }
+        XCTAssertNil(model.scene?.dimensionText)
+        await model.load()
+        XCTAssertEqual(model.scene?.dimensionText, "En 32 mm · Derinlik 17,125 mm · Yükseklik 6 mm")
+        model.show(plate: 3)
+        XCTAssertEqual(model.scene?.dimensionText, "En 30 mm · Derinlik 30 mm · Yükseklik 30 mm")
+        model.show(plate: 2)
+        XCTAssertNil(model.scene?.dimensionText)
+        model.show(plate: 4)
+        XCTAssertNil(model.scene?.dimensionText)
+    }
+
     func testFailureIsShownAndRetried() async {
         let fails = Flag()
         let model = ModelPreviewViewModel(versionID: "v1") { [scene = scene()] in
